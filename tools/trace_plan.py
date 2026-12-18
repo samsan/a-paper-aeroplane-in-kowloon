@@ -11,7 +11,7 @@ from collections import Counter, deque
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-PX_PER_M = 8.75          # fitted against OpenStreetMap roads and the South Gate
+PX_PER_M = 8.561         # fitted with the 1989 aerial photograph and OpenStreetMap (see SOURCES.md)
 ORIGIN = (1085, 690)     # plan pixel at world (0, 0)
 VIEW = 2337 / 1800       # polygons below were digitised on an 1800 px wide view
 HALF = 2                 # work at half resolution
@@ -73,7 +73,7 @@ purple = (hue >= 218) & (hue <= 244) & (sat >= 50) & (sat <= 125) & (val >= 85)
 alley = down(morph(purple, ('+',9), ('-',9), ('-',7), ('+',7)), 'any')
 streets = Image.new('1', (W, H))      # lettering hides the purple in places, but the named streets are known to be open
 for line in STREETS.values():
-    ImageDraw.Draw(streets).line([(x/HALF, y/HALF) for x, y in px(line)], fill=1, width=round(1.4/M))
+    ImageDraw.Draw(streets).line([(x/HALF, y/HALF) for x, y in px(line)], fill=1, width=round(1.7/M), joint='curve')
 alley |= np.array(streets)
 red = ((hue < 12) | (hue > 246)) & (sat > 110)
 ink = (lum < lum_bg-28) & (lum < 165) & ~red & ~((hue >= 215) & (hue <= 246) & (sat >= 45))
@@ -174,28 +174,76 @@ def simplify(pts, tol):
     far = max(range(len(pts)), key=lambda k: (pts[k][0]-pts[0][0])**2 + (pts[k][1]-pts[0][1])**2)
     return dp(pts[:far+1])[:-1] + dp(pts[far:]+[pts[0]])[:-1]
 
-def polygon(m): return [world(x*HALF, y*HALF) for x, y in simplify(outline(m), 0.35/M)]
+def square(pts):
+    """Buildings have straight walls and square corners; the traced pixels have neither. Working pixels in and out."""
+    P = [np.array(p, float) for p in pts]
+    def cross(p, d, q, e):                                 # where two lines meet; None if nearly parallel
+        k = d[0]*e[1]-d[1]*e[0]
+        return None if abs(k) < .5*np.hypot(*d)*np.hypot(*e) else p + d*(((q-p)[0]*e[1]-(q-p)[1]*e[0])/k)
+    skip = set()
+    while len(P) > 4:                                      # short sides: a bevelled corner becomes a corner, a small step disappears
+        n = len(P); order = sorted((np.hypot(*(P[(i+1) % n]-P[i])), i) for i in range(n))
+        for l, i in order:
+            if l > 1.9/M: return finish(P, cross)
+            a, b, c, d = P[i-1], P[i], P[(i+1) % n], P[(i+2) % n]
+            x = cross(a, b-a, d, c-d)
+            if x is not None and np.hypot(*(x-b)) < 2.1/M and np.hypot(*(x-c)) < 2.1/M: new = x
+            elif l < .9/M: new = (b+c)/2
+            else: continue
+            j = (i+1) % n; P[i] = new; P.pop(j); break
+        else: break
+    return finish(P, cross)
+
+def finish(P, cross):
+    n = len(P); E = [P[(i+1) % n]-P[i] for i in range(n)]; L = np.array([np.hypot(*e) for e in E]); A = np.array([np.arctan2(e[1], e[0]) for e in E])
+    main = np.angle((L**2*np.exp(4j*A)).sum())/4           # main direction, modulo a quarter turn
+    lines = []
+    for i in range(n):
+        off = (A[i]-main+np.pi/4) % (np.pi/2)-np.pi/4
+        t = A[i]-off if abs(off) < np.radians(13) else A[i]
+        lines.append((P[i]+E[i]/2, np.array([np.cos(t), np.sin(t)])))
+    res = []
+    for i in range(n):
+        x = cross(*lines[i-1], *lines[i]); res.append(x if x is not None and np.hypot(*(x-P[i])) < .9/M else P[i])
+    return [tuple(p) for p in res]
+
+def covers(pts):
+    d = Image.new('1', (W, H)); ImageDraw.Draw(d).polygon([(x-.5, y-.5) for x, y in pts], fill=1); return np.array(d)
+squared = [0, 0]
+def polygon(m, street=None):
+    rough = simplify(outline(m), 0.35/M)
+    if len(rough) >= 4:
+        neat = square(simplify(outline(m), 0.5/M)); c = covers(neat); squared[1] += 1
+        # never narrower alleys, and the same area within a few percent
+        if len(neat) >= 4 and .88 < c.sum()/m.sum() < 1.14 and (street is None or (c & ~m & street).sum() <= 2): squared[0] += 1; rough = neat
+    return [world(x*HALF, y*HALF) for x, y in rough]
+
+# Storeys counted on the 1989 aerial photograph, for the lots whose front is visible: x, z, storeys.
+MEASURED = [(-101.7, -58.2, 7), (-104.3, -48.7, 8), (-108.5, -31.7, 9), (-106.0, -23.3, 6), (-104.4, -3.1, 7), (-104.4, 19.1, 9), (-101.4, 28.5, 10), (-100.7, 35.9, 6), (-99.9, 40.6, 10), (-96.3, 46.2, 10), (81.0, 61.7, 12), (47.8, 61.1, 14), (86.4, 65.3, 12), (-14.1, 61.3, 13), (91.6, 64.9, 12), (22.6, 61.5, 12), (26.0, 62.5, 12), (11.2, 63.5, 11), (14.4, 65.2, 11), (-90.9, 62.8, 10), (-6.1, 63.1, 10), (-11.8, 66.7, 11), (-96.0, 62.4, 7), (62.8, 65.6, 14), (66.1, 65.9, 14), (-68.2, 65.3, 11), (-83.5, 65.0, 10), (-29.2, 69.3, 13), (89.5, 66.9, 12), (-63.8, 66.2, 12), (-22.2, 67.7, 13), (-46.5, 65.4, 11), (-32.0, 68.9, 13), (3.2, 65.6, 12), (37.5, 65.1, 14), (104.7, 66.2, 11), (32.7, 61.8, 13), (59.0, 63.5, 14), (72.5, 67.5, 13), (-94.8, 55.6, 7), (-105.8, -11.8, 8)]
+
+# Everywhere else: in the photograph the roofs sit at nearly the same absolute level, whatever the ground does.
+terrain = json.load(open(out.rsplit('/', 1)[0]+'/terrain.json'))['near']
+heights = np.fromfile(out.rsplit('/', 1)[0]+'/terrain.bin', '<i2', terrain['nx']*terrain['nz']).reshape(terrain['nz'], terrain['nx'])/10
+def ground(x, z): return heights[round((z-terrain['z'])/terrain['step']), round((x-terrain['x'])/terrain['step'])]
 
 def storeys(x, z):
-    """Height zones read from the 1989 aerial photo and the bronze model in the park."""
-    if x > 62 and z < -40: lo, hi = 3, 5            # low north-east corner
-    elif x > 84 and z < 25: lo, hi = 3, 6           # small shops on Tung Tsing Road
-    elif x > 55 and z < 5:  lo, hi = 5, 9
-    elif z < -48:           lo, hi = 7, 10          # Tung Tau Tsuen Road, on higher ground
-    elif z > 42:            lo, hi = 11, 14         # south face
-    elif x < -82:           lo, hi = 10, 13         # west face
-    else:                   lo, hi = 9, 13
-    return rng.randint(lo, hi)
+    for mx, mz, f in MEASURED:
+        if np.hypot(mx-x, mz-z) < 2.5: return f
+    if x > 63 and z < -41: return rng.randint(3, 5)     # low north-east corner
+    if x > 86 and z < 25:  return rng.randint(3, 6)     # small shops on Tung Tsing Road
+    roof = 44 + rng.choice((-6, -3.5, -2, 0, 0, 1.5, 3, 5))
+    return min(14, max(5, round((roof-ground(x, z))/2.8)))
 
 # Snap the hand-drawn street lines to the middle of the alley.
-front, room, d = lab > 0, np.zeros((H, W)), 0
+front0 = lab > 0
+front, room, d = front0, np.zeros((H, W)), 0
 while d < 12:
     d += 1; room[~front] = d
     front = morph(front, ('+', 3))
 def centred(line):
     pts, res = px(line), []
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]+pts[-1:]):
-        steps = max(1, round(np.hypot(x1-x0, y1-y0)/PX_PER_M/4))
+        steps = max(1, round(np.hypot(x1-x0, y1-y0)/PX_PER_M/2.5))
         for t in np.arange(steps)/steps:
             x, y = int((x0+(x1-x0)*t)/HALF), int((y0+(y1-y0)*t)/HALF)
             near = [(room[v, u]-0.25*np.hypot(u-x, v-y), u, v) for v in range(y-9, y+10) for u in range(x-9, x+10)]
@@ -205,7 +253,7 @@ def centred(line):
 lots = []
 for i in np.unique(lab)[1:]:
     m = lab == i
-    g, u = polygon(m), polygon(upper == i)
+    g, u = polygon(m, (room > 2) & ~front0), polygon(upper == i)
     if len(g) < 3 or len(u) < 3: continue
     ys, xs = np.nonzero(m); cx, cz = world(xs.mean()*HALF, ys.mean()*HALF)
     area = len(ys)*M*M
@@ -231,6 +279,7 @@ e = np.array([world(*p) for p in px(ENVELOPE)])
 print('lots', len(lots), '| extent %.0f x %.0f m' % tuple(np.ptp(e, axis=0)), '| built %.2f ha' % ((lab > 0).sum()*M*M/1e4),
       '| site %.2f ha' % (inside.sum()*M*M/1e4), '| alleys %.2f ha' % ((alley & inside).sum()*M*M/1e4))
 print('lot area m2, percentiles 5/50/95:', np.percentile(np.bincount(lab.ravel())[np.unique(lab)[1:]]*M*M, [5, 50, 95]).round())
+print('squared polygons: %d of %d' % tuple(squared))
 print('storeys:', sorted(Counter(l['floors'] for l in lots).items()))
 free = (lab == 0)
 for name, line in STREETS.items():

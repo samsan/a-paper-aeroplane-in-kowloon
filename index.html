@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kowloon Walled City, 1987</title>
+<title>Kowloon Walled City, 1989</title>
 <link rel="icon" href="data:,">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #c6dcd6; color: #26403f; font: 15px/1.5 Georgia, 'Times New Roman', serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14161a; color: #e9e2d2; font: 15px/1.5 Georgia, 'Times New Roman', serif; }
   canvas { display: block; touch-action: none; cursor: crosshair; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 20px; }
-  #help { position: fixed; left: 20px; bottom: 18px; padding: 10px 16px; border-radius: 10px; background: rgb(250 246 233 / .82); pointer-events: none; opacity: 0; }
+  #help { position: fixed; left: 20px; bottom: 18px; padding: 10px 16px; border-radius: 10px; background: rgb(12 14 18 / .62); pointer-events: none; opacity: 0; }
   #help b { font-weight: 600; }
   .ready #loading { display: none; }
   .ready #help { animation: hint 16s forwards; }
@@ -20,7 +20,7 @@
 <div id="loading">Folding the paper plane…</div>
 <div id="help">
   <b>WASD / arrows</b> or <b>hold the mouse</b> to steer · <b>Space</b> faster · <b>Shift</b> slower<br>
-  <b>1–5</b> park, yamen, rooftops, Lo Yan Street, Tung Tau Tsuen Road · <b>C</b> camera · <b>R</b> restart
+  <b>1–5</b> park, yamen, rooftops, Lo Yan Street, Tung Tau Tsuen Road · <b>N</b> night · <b>C</b> camera · <b>R</b> restart
 </div>
 <script>
   if (location.protocol === 'file:') document.getElementById('loading').textContent = 'Run "python3 -m http.server 8000" in this folder, then open http://localhost:8000';
