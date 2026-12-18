@@ -42,8 +42,8 @@ Photographs, used to measure and compare, never as textures (all on Wikimedia Co
 [alley](https://commons.wikimedia.org/wiki/File:KWC_-_Alley.jpg),
 [night](https://commons.wikimedia.org/wiki/File:KWC_-_Night.jpg),
 [yamen](https://commons.wikimedia.org/wiki/File:KWC_Yamen1.JPG).
-Also consulted: [Wikipedia](https://en.wikipedia.org/wiki/Kowloon_Walled_City) for area, population and storeys, LCSD, [history](https://www.lcsd.gov.hk/en/parks/kwcp/historical.html) and [yamen](https://lcsd.gov.hk/en/parks/kwcp/yamen.html), and [Gwulo](https://gwulo.com/node/58926) for the yamen,
-[National Geographic](https://www.nationalgeographic.com/history/article/kowloon-walled-city-history) and [M+](https://www.mplus.org.hk/en/magazine/exploring-kowloon-walled-city-photographic-journey/) for life on the roofs.
+Also consulted: [Wikipedia](https://en.wikipedia.org/wiki/Kowloon_Walled_City) for area, population and storeys, LCSD, [history](https://www.lcsd.gov.hk/en/parks/kwcp/historical.html) and [yamen](https://lcsd.gov.hk/en/parks/kwcp/his/yamen.html), and [Gwulo](https://gwulo.com/node/58926) for the yamen,
+[National Geographic](https://www.nationalgeographic.com/history/article/kowloon-walled-city-history) and [M+](https://www.mplus.org.hk/en/magazine/exploring-kowloon-walled-city-photographic-journey/) for life on the roofs. The two guns: the [LCSD page](https://lcsd.gov.hk/en/parks/kwcp/his/yamen.html), a [transcription of their inscriptions](https://hkintexts.histsyn.com/series/histsyn-rashkb-journal-engine/items/RAS-1987?p=304) in the 1987 journal of the Royal Asiatic Society, Hong Kong Branch, and a [photograph of about 1910](https://www.hpcbristol.sjtu.edu.cn/visual/HR01-041).
 
 ## How far to trust it
 
@@ -51,13 +51,14 @@ Also consulted: [Wikipedia](https://en.wikipedia.org/wiki/Kowloon_Walled_City) f
 - Camera of the 1989 aerial, from 12 known points: mean error 1.1 m, worst 2.6 m. Everything below marked "aerial" was measured through it.
 - Streets and lots, from the plan; walls straightened and corners squared, never narrowing an alley.
 - Terrain: the ground falls about 13 m from north to south on the west side and 8 m on the east.
-- Storeys of 41 lots along the fronts, counted on the aerial. The slabs to the north have 8 storeys.
+- Height of 56 lots out of 336, on the aerial: 42 by counting the storeys of a front from the street to the roof, 14 in the interior by projecting the corners of the roof through the camera (1 or 2 storeys of error). Only roofs that match one lot without doubt were used. The slabs to the north have 8 storeys.
 - Roads of 1989, park paths, pavilions, amphitheatre, courts, footbridge, the rock face sprayed with concrete to the north-west: aerial.
 
 **Deduced**
-- Height of the other lots: on the aerial the roofs lie near one level, about 44 m above datum.
+- Height of the other 280 lots: drawn at random around 41 m above datum, the mean of the interior roofs that could be measured, and about as scattered as they are (4.5 m).
+- Place of the two iron guns of 1802, at the two ends of the front of the yamen: so they stand in the park today. They were in the city in 1987, but no photograph found shows where. Their size, and the two stones they lie on, are estimated: the wooden carriages of today's park may be later.
 - Sun: azimuth 233.5 degrees, elevation 27.7, a late-January afternoon, from the shadows on the aerial.
-- Yamen: three halls and two courtyards on the plan; grey bricks, tiled roofs, granite columns and the ALMSHOUSE lintel from photographs. The cannons, lanterns and red boards of today's park are left out: the cannons are listed among the relics found after the clearance, the others appear only in recent photographs.
+- Yamen: three halls and two courtyards on the plan; grey bricks, tiled roofs, granite columns and the ALMSHOUSE lintel from photographs. The lanterns and red boards of today's park are left out: they appear only in recent photographs.
 - Roofs: dark sheets and slabs, extra storeys, sheds, shelters, washing and junk in about the mix of the aerial, each one placed at random.
 - White street lamps: night photograph.
 - Mix of caged balconies, glazed balconies, plain windows and blind walls on each side: from the photographs, then placed at random.
@@ -65,6 +66,8 @@ Also consulted: [Wikipedia](https://en.wikipedia.org/wiki/Kowloon_Walled_City) f
 **Estimated**
 - What each building looked like, one by one, away from the fronts that the photographs show.
 - Which narrow alleys were built over, positions of huts, tanks, aerials, pipes, cables, signs, lamps, vehicles and shrubs.
+- Vehicles: the usual shapes and colours of Hong Kong at the time (red taxis with a silver roof, cream minibuses with a red stripe, red double-deckers), without makes.
+- Low sheets of iron, coils of wire, rubbish, drums and the water on the floor of the alleys: in the manner of the alley photograph, placed at random.
 - Lot lines where the plan is dashed or hidden by lettering; low buildings across the roads; blocks in the distance.
 
 The paper plane is a dart folded from an A4 sheet: 29.7 cm long, 20 cm across.

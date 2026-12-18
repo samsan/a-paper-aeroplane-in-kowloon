@@ -142,7 +142,7 @@ function addHuts(plan, levels, solids) {
   plan.lots.forEach((lot, i) => {
     if (lot.floors < 5) return;
     const { top } = levels[i], up = lot.upper, long = edges(up).reduce((a, b) => (b.l > a.l ? b : a)), rot = Math.atan2(long.tz, long.tx);
-    const add = (kind, poly, h, more) => { huts.push({ lot: i, kind, poly, y: top, h, rot, seed: 1 + Math.floor(rnd() * 400), ...more }); if (kind === 'shelter') solids.hang(poly, top + h - .3, top + h + .05); else solids.stand(poly, top + h); };
+    const add = (kind, poly, h, more) => { huts.push({ lot: i, kind, poly, y: top, h, rot, seed: 1 + Math.floor(rnd() * 400), ...more }); if (kind === 'shelter') solids.hang(poly, top + h - .3, top + h + .05); else solids.hang(poly, top - .1, top + h); }; // from the roof up: below it, where the storeys overhang, is the open alley
     if (lot.kind !== 'school' && rnd() < .66) {
       const across = rnd() < .5, [a, b] = across ? [long.nx, long.nz] : [long.tx, long.tz], d = up.map(([x, z]) => a * x + b * z), lo = Math.min(...d), hi = Math.max(...d), part = between(.34, .72);
       const cut = rnd() < .5 ? clip(up, a, b, lo + (hi - lo) * part) : clip(up, -a, -b, -(hi - (hi - lo) * part));
@@ -196,7 +196,7 @@ function placeLamps(plan, levels, solids) {
     along(r.pts, 34, side * (r.w / 2 + 0.8)).forEach((p, k) => {
       if (k % 2 === (side > 0 ? 1 : 0) || Math.hypot(p.x, p.z) > 330 || solids.top(p.x, p.z) > groundY(p.x, p.z) + 0.1) return;
       const nx = Math.sin(p.rot) * side, nz = -Math.cos(p.rot) * side;
-      lamps.push({ x: p.x + nx * 1.6, y: groundY(p.x, p.z) + 8.2, z: p.z + nz * 1.6, nx, nz, kind: 'street', color: [0.84, 0.94, 1], power: 4.5 });
+      lamps.push({ x: p.x + nx * 1.6, y: groundY(p.x, p.z) + 8.2, z: p.z + nz * 1.6, nx, nz, kind: 'street', color: [0.84, 0.94, 1], power: 8 });
     });
   return lamps;
 }

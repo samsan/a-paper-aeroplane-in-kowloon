@@ -1,6 +1,6 @@
 // Light shared by every material: baked volume, sun with shadow map, sky, haze.
 import * as THREE from '../vendor/three.module.js';
-import { GRID, MOODS, SUN, TOP } from './light-grid.js';
+import { GRID, MOODS, SUN, TOP, lampPower } from './light-grid.js';
 
 const v3 = (...a) => new THREE.Vector3(...a), NEAR = 6;
 // One set of uniforms, referenced by all materials.
@@ -17,7 +17,7 @@ export const U = {
   uLampCount: { value: 0 }, uLampAt: { value: Array.from({ length: NEAR }, () => new THREE.Vector4()) }, uLampAxis: { value: Array.from({ length: NEAR }, () => v3()) }, uLampColor: { value: Array.from({ length: NEAR }, () => v3()) },
   uAlbedo: { value: null }, uRelief: { value: null }, uMetres: { value: [] },
 };
-const HAZE = { day: { c: [0.36, 0.42, 0.50], d: 0.00021, sun: [1.5, 1.08, 0.66] }, night: { c: [0.0021, 0.0018, 0.0020], d: 0.0008, sun: [0, 0, 0] } };
+const HAZE = { day: { c: [0.36, 0.42, 0.50], d: 0.00021, sun: [1.5, 1.08, 0.66] }, night: { c: [0.0012, 0.0009, 0.0010], d: 0.0007, sun: [0, 0, 0] } };
 
 export const LIGHT_GLSL = /* glsl */ `
   precision highp sampler3D; precision highp sampler2DArray; precision highp sampler2DShadow;
@@ -58,10 +58,9 @@ export const LIGHT_GLSL = /* glsl */ `
     float facing = clamp(dot(n, uSun), 0.0, 1.0); // the more the light grazes a surface, the farther it must be lifted not to shade itself
     vec3 s = (uShadowMatrix * vec4(p + n * (0.06 + 0.28 * sqrt(1.0 - facing * facing)) + uSun * 0.05, 1.0)).xyz;
     if (any(lessThan(s, vec3(0.0))) || any(greaterThan(s, vec3(1.0)))) return 1.0;
-    float a = ign(gl_FragCoord.xy) * 6.283, lit = 0.0;
+    float a = ign(gl_FragCoord.xy) * 6.283, lit = 0.0; vec2 o = vec2(cos(a), sin(a)); const mat2 TURN = mat2(-0.7373655, 0.6754932, -0.6754932, -0.7373655); // by 2.39996
     for (int i = 0; i < SHADOW_TAPS; i++) {
-      float r = sqrt((float(i) + 0.5) / float(SHADOW_TAPS)) * 2.2 / 4096.0, t = a + float(i) * 2.39996;
-      lit += texture(uShadow, vec3(s.xy + vec2(cos(t), sin(t)) * r, s.z));
+      lit += texture(uShadow, vec3(s.xy + o * sqrt((float(i) + 0.5) / float(SHADOW_TAPS)) * 2.2 / 4096.0, s.z)); o = TURN * o;
     }
     vec3 d = uPlane - p; float along = dot(d, uSun); // the plane's own shadow, a soft dart
     float off = length(d - uSun * along);
@@ -98,10 +97,10 @@ export const LIGHT_GLSL = /* glsl */ `
       c += diffuse * E * max(dot(n, k), 0.0) * smoothstep(-0.05, 0.1, dot(face, k));
       float rx = dot(r, x), t = clamp((dot(r, l) * rx - dot(l, x)) / max(xx - rx * rx, 1e-4), -1.0, 1.0); vec3 m = l + x * t, h = normalize(normalize(m) + v);
       float nh = max(dot(n, h), 0.0), wide = min(1.0, a + 0.04 / length(m)), d = nh * nh * (a2 - 1.0) + 1.0;
-      c += E * max(dot(n, normalize(m)), 0.0) * (f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0)) * min(a2 / (d * d) * a / wide * 0.25 / (nv + 0.1), 60.0) * s.ao;
+      c += E * max(dot(n, normalize(m)), 0.0) * (f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0)) * min(a2 / (d * d) * a / wide * 0.25 / (nv + 0.1), 140.0) * s.ao;
     }
     // mirror of the sky where it is open, of the surroundings elsewhere
-    vec3 env = mix(ambient(b, r), skyColor(vec3(r.x, abs(r.y), r.z), s.rough * 7.0), b.open * smoothstep(-0.15, 0.2, r.y) * 0.9);
+    float up = b.open * smoothstep(-0.15, 0.2, r.y) * 0.9; vec3 env = ambient(b, r); if (up > 0.002) env = mix(env, skyColor(vec3(r.x, abs(r.y), r.z), s.rough * 7.0), up);
     vec3 fr = f0 + (max(vec3(1.0 - s.rough), f0) - f0) * pow(1.0 - nv, 5.0);
     return haze(c + env * fr * s.ao + s.glow, p);
   }
@@ -150,13 +149,13 @@ export async function loadLight(renderer) {
 export function nearLamps(lamps) {
   const all = lamps.map((l) => ({ ...l, d: 0, reach: l.kind === 'street' ? 19 : l.kind === 'shop' ? 8 : 6.5 }));
   return (camera, mood) => {
-    const p = camera.position, ahead = camera.getWorldDirection(v3()).multiplyScalar(4).add(p), gain = MOODS[mood].lamps / Math.PI;
+    const p = camera.position, ahead = camera.getWorldDirection(v3()).multiplyScalar(4).add(p);
     for (const l of all) l.d = l.kind === 'street' && !MOODS[mood].street ? 1e9 : Math.hypot(l.x - ahead.x, l.y - ahead.y, l.z - ahead.z) / l.reach;
     all.sort((a, b) => a.d - b.d);
     const last = Math.min(3.2, all[NEAR].d); let n = 0;
     for (const l of all) {
       if (n === NEAR || l.d >= last) break;
-      const half = l.kind === 'tube' ? .6 : .06, k = l.power * gain * Math.min(1, (last - l.d) / .35);
+      const half = l.kind === 'tube' ? .6 : .06, k = lampPower(l, MOODS[mood]) / Math.PI * Math.min(1, (last - l.d) / .35);
       U.uLampAt.value[n].set(l.x + l.nx * .04, l.y, l.z + l.nz * .04, l.reach); U.uLampAxis.value[n].set(-l.nz * half, 0, l.nx * half); U.uLampColor.value[n].set(l.color[0] * k, l.color[1] * k, l.color[2] * k); n++;
     }
     U.uLampCount.value = n;
@@ -189,7 +188,7 @@ export function createSky() {
         vec3 d = normalize(vDir), c = skyColor(d, 0.0); float m = dot(d, uSun), low = exp(-max(d.y, 0.0) * 9.0);
         if (uNight > 0.5) { // clouds lit from below by the city
           float cloud = dot(c, vec3(0.4)) / uSkyTint.y;
-          c = vec3(0.0005, 0.0006, 0.0011) + vec3(0.0030, 0.0020, 0.0016) * cloud * (0.22 + low) + uHaze * 1.2 * low;
+          c = vec3(0.0003, 0.0003, 0.0005) + vec3(0.0013, 0.0008, 0.0008) * cloud * (0.22 + low) + uHaze * 1.2 * low;
         } else {
           c = mix(c, vec3(dot(c, vec3(0.2, 0.6, 0.2))), 0.18) * 2.0; c += uSunColor * (smoothstep(0.99994, 0.99997, m) * 60.0 + 0.5 * pow(max(m, 0.0), 900.0));
           c = mix(c, uHaze + uHazeSun * (0.55 * pow(max(m, 0.0), 24.0) + 0.16 * pow(max(m, 0.0), 4.0)), min(0.96, low * 1.05));

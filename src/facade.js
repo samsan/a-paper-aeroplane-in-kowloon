@@ -110,7 +110,7 @@ const SURFACE = /* glsl */ `
         // behind the glass
         vec3 roomD = normalize(vec3(d.x, d.y, d.z)); vec3 box = vec3((sign(roomD.x) * bay * 0.5 - w.x) / (abs(roomD.x) + 1e-4) * sign(roomD.x), ((roomD.y > 0.0 ? 2.55 : 0.0) - w.y) / (abs(roomD.y) + 1e-4) * sign(roomD.y), 2.8 / -roomD.z);
         float tr = min(box.x, min(box.y, box.z)); vec3 at = vec3(w, 0.0) + roomD * tr;
-        bool isLit = h3 < (what == 2 ? 1.0 : mix(0.3, 0.56, uNight)); vec3 lamp = hash(vec2(h3, 3.0)) < (what == 2 ? 0.85 : 0.62) ? vec3(0.86, 1.0, 0.92) : vec3(1.0, 0.68, 0.36);
+        bool isLit = h3 < (what == 2 ? 1.0 : mix(0.3, 0.62, uNight)); vec3 lamp = hash(vec2(h3, 3.0)) < (what == 2 ? 0.85 : mix(0.62, 0.8, uNight)) ? vec3(0.84, 0.97, 1.0) : vec3(1.0, 0.68, 0.36);
         vec3 room = (tr == box.y ? (roomD.y > 0.0 ? vec3(0.6) : vec3(0.22, 0.17, 0.13)) : mix(vec3(0.5, 0.52, 0.44), vec3(0.42, 0.5, 0.5), h2)) * (0.75 + 0.5 * noise(at.xy * 2.7 + at.z * 3.1 + seed));
         room *= 1.0 - 0.75 * step(at.y, 0.4 + 1.5 * hash(floor(vec2(at.x + at.z, seed) * 2.2)) * h1) * step(0.3, tr);  // furniture, boxes
         if (what == 2 && tr != box.y) { // shelves of goods in most shops, plain tiles and a chart or two in the clinics
@@ -123,10 +123,10 @@ const SURFACE = /* glsl */ `
             if (at.y < 0.95) room = at.y > 0.9 ? vec3(0.3, 0.28, 0.25) : mix(vec3(0.16, 0.12, 0.09), vec3(0.3, 0.33, 0.32), h4) * (0.7 + 0.3 * step(0.04, fract((at.x + at.z) * 1.6)));
           }
         }
-        vec3 inside_ = room * (isLit ? lamp * (what == 2 ? 0.045 : 0.022) * mix(0.45, 1.0, at.y / 2.5) : vec3(0.00025)) + room * uOpen * 0.03 * b1open;
+        vec3 inside_ = room * (isLit ? lamp * (what == 2 ? mix(0.045, 0.1, uNight) : mix(0.022, 0.05, uNight)) * mix(0.45, 1.0, at.y / 2.5) : vec3(0.00025)) + room * uOpen * 0.03 * b1open;
         float cloth = h2 < 0.55 && what != 2 ? step(hash(vec2(h1, 9.0)) * 1.6 - 0.5, (w.x / ow) * (h1 < 0.5 ? 1.0 : -1.0) + 0.4) : 0.0;
         vec3 curtain = fabric(h1) * (0.7 + 0.3 * sin(w.x * 38.0 + sin(w.y * 2.0) * 2.0));
-        inside_ = mix(inside_, curtain * (isLit ? lamp * 0.011 : vec3(0.0002)) + curtain * uOpen * 0.25 * b1open, cloth);
+        inside_ = mix(inside_, curtain * (isLit ? lamp * mix(0.011, 0.026, uNight) : vec3(0.0002)) + curtain * uOpen * 0.25 * b1open, cloth);
         bool patched = hp < 0.06 && what != 2; // boards, paper, film in place of a pane
         vec3 steel = ku < 0.4 ? vec3(0.10, 0.20, 0.15) : ku < 0.6 ? vec3(0.22, 0.13, 0.09) : ku < 0.8 ? vec3(0.45, 0.44, 0.40) : vec3(0.16, 0.22, 0.26);
         o.albedo = mix(patched ? fabric(hp * 10.0) * 0.8 : vec3(0.012), steel, frame_);

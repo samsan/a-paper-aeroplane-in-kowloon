@@ -6,12 +6,14 @@ import { Walls, createFacade } from './facade.js';
 import { Plain } from './geometry.js';
 import { Scatter } from './kit.js';
 import { createLayout } from './layout.js';
+import { SUN } from './light-grid.js';
 import { U, createSky, drawShadows, loadLight, nearLamps } from './light.js';
 import { createPlain, loadMaterials } from './materials.js';
 import { Chase, Flight, VIEWS, createPlaneMesh, poseMesh } from './plane.js';
 import { createCamera } from './post.js';
 import { buildBlocks, buildDistance, buildStreets, createGround, createPonds } from './surroundings.js';
 import { Trees } from './trees.js';
+import { Veil } from './veil.js';
 
 const params = new URLSearchParams(location.search);
 // ?quality=ultra for strong graphics cards. The default is tuned for about 30 frames a second on a 2 GB card.
@@ -50,7 +52,8 @@ first.renderOrder = -2; wallMesh.renderOrder = 10;
 scene.add(wallMesh, plain.mesh(createPlain(quality)), kit, trees, createGround(plan, survey, quality), createPonds(survey, quality), createSky());
 kit.all(); trees.all();
 drawShadows(renderer, scene);
-scene.add(first, planeMesh);
+const veil = new Veil(renderer); kit.behind(veil); trees.behind(veil);
+scene.add(first, veil, planeMesh);
 
 const chooseLamps = nearLamps(layout.lamps);
 let exposure = 0;
@@ -64,7 +67,13 @@ function adapt(dt) {
     const l = U.uLampAt.value[i], x = l.x - p.x, y = l.y - p.y, z = l.z - p.z, r = Math.hypot(x, y, z), facing = (x * d.x + y * d.y + z * d.z) / r;
     if (facing > 0.6 && solids.ray(p.x, p.y, p.z, x / r, y / r, z / r, r - 0.4, 0.3) >= r - 0.4) around += U.uLampColor.value[i].y * 0.35 * (facing - 0.6) / (r * r + 1);
   }
-  const want = light.mood === 'day' ? Math.min(38, 0.5 * around ** -0.88) : Math.min(60, 0.26 * around ** -0.78);
+  let bright = 0; // how much of the picture is in full sun, which would burn out when seen from the shade
+  if (light.mood === 'day') for (const [a, b] of [[0, 0], [-.5, .1], [.5, .1], [-.2, .28], [.2, .28], [-.45, .46], [.45, .46]]) {
+    const v = new THREE.Vector3(a, b, -1).normalize().applyQuaternion(camera.quaternion), r = solids.ray(p.x, p.y, p.z, v.x, v.y, v.z, 60, 0.5) - 0.6;
+    if (r < 59 && solids.ray(p.x + v.x * r, p.y + v.y * r, p.z + v.z * r, ...SUN, 80, 0.5) >= 80) bright += 1 / 7;
+  }
+  let want = light.mood === 'day' ? Math.min(38, 0.5 * around ** -0.88) : Math.min(75, 0.46 * around ** -0.78);
+  if (want > 0.9) want *= (0.9 / want) ** Math.min(0.8, bright * 2.4); // 0.9: right for a sunlit wall
   exposure = exposure ? exposure * Math.exp((Math.log(want) - Math.log(exposure)) * (1 - Math.exp(-dt * (want < exposure ? 6 : 1.6)))) : want; // quick to close, slow to open
   lens.final.uniforms.uExposure.value = exposure;
 }
@@ -142,7 +151,7 @@ if (params.get('time') === 'night') setMood('night');
 go(names.includes(view) ? view : names[0]);
 if (still) {
   const c = survey.camera89, size = () => { camera.fov = 2 * Math.atan(c.size[1] / 2 / c.focal) * 180 / Math.PI; camera.updateProjectionMatrix(); };
-  camera.position.set(...c.position); camera.rotation.set(c.pitch, -c.yaw, -c.roll, 'YXZ'); size(); addEventListener('resize', size);
+  camera.position.set(...c.position); camera.rotation.set(c.pitch, -c.yaw, c.roll, 'YXZ'); size(); addEventListener('resize', size);
 }
 
 // Keep about 30 frames a second by changing the resolution of the scene, in steps and not too often.
@@ -168,7 +177,7 @@ renderer.setAnimationLoop((now) => {
   U.uTime.value += dt; U.uPlane.value.set(flight.x, still ? -99 : flight.y, flight.z);
   camera.updateMatrixWorld();
   frustum.setFromProjectionMatrix(joint.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  kit.update(camera, frustum); trees.update(camera, frustum);
+  veil.update(camera, frustum); kit.update(camera); trees.update(camera, frustum);
   adapt(dt); chooseLamps(camera, light.mood);
   renderer.info.reset();
   lens.render(scene, camera);
@@ -177,4 +186,4 @@ renderer.setAnimationLoop((now) => {
 
 // look(...) puts the camera anywhere, for comparisons with the photographs
 const lookFrom = (x, y, z, tx, ty, tz, fov = 62) => { window.kwc.frozen = true; planeMesh.visible = false; camera.fov = fov; camera.updateProjectionMatrix(); camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); exposure = 0; };
-window.kwc = { look: lookFrom, flight, chase, lamps: layout.lamps, camera, renderer, scene, solids, light, lens, setMood, quality, frozen: params.has('frozen') };
+window.kwc = { look: lookFrom, flight, chase, lamps: layout.lamps, camera, renderer, scene, solids, light, lens, veil, setMood, quality, frozen: params.has('frozen') };

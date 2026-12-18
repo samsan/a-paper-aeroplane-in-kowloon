@@ -9,6 +9,7 @@ const BAY = { 0: 2.6, 1: 2.5, 2: 3.1, 3: 2.4, 4: 3.4, 5: 3.0, 6: 4 };
 const WALLS = [[.50, .48, .42], [.43, .42, .38], [.37, .37, .35], [.36, .39, .36], [.44, .40, .35], [.45, .41, .33], [.62, .61, .57], [.35, .37, .38], [.40, .39, .34], [.52, .49, .41]];
 // cages, from the photograph of 1991: sea greens first, then red lead, rust and bare wood, zinc, cream
 const PAINT = [[.15, .33, .28], [.11, .26, .22], [.19, .30, .25], [.09, .19, .16], [.23, .38, .33], [.14, .29, .22], [.33, .09, .06], [.36, .15, .08], [.29, .19, .12], [.36, .37, .35], [.46, .44, .37], [.27, .28, .27], [.19, .27, .31]];
+const BRIGHT = [[.62, .2, .24], [.7, .4, .46], [.66, .5, .52], [.2, .3, .5], [.7, .69, .66], [.6, .16, .12], [.68, .6, .34], [.3, .44, .5]]; // washing on the roofs, pinks and reds above all, as in the photograph of 1989
 const CLOTH = [[.7, .69, .66], [.42, .14, .12], [.16, .22, .34], [.62, .57, .46], [.55, .42, .42], [.32, .42, .46], [.74, .74, .72], [.13, .14, .17], [.66, .66, .64]];
 
 // Splits a wall into bays; the shader and the kit must agree on it.
@@ -16,7 +17,7 @@ export const bays = (l, style) => Math.max(1, Math.round((l - 0.1) / BAY[style])
 
 export function dress(plan, layout, solids) {
   const rnd = random(1989), more = random(77), pick = (a) => a[Math.floor(rnd() * a.length)], between = (a, b) => a + rnd() * (b - a);
-  const items = { cage: [], glazed: [], bars: [], ac: [], hood: [], awning: [], pipe: [], run: [], cable: [], tangle: [], tin: [], basket: [], litter: [], washing: [], sheets: [], aerial: [], tank: [], junk: [], tube: [], sign: [], board: [], plant: [], rack: [], line: [], planks: [], gate: [], meter: [], lantern: [], car: [], taxi: [], van: [], minibus: [], bus: [], truck: [] };
+  const items = { cage: [], glazed: [], bars: [], ac: [], hood: [], awning: [], pipe: [], run: [], cable: [], tangle: [], tin: [], coil: [], heap: [], barrel: [], patch: [], cannon: [], basket: [], litter: [], washing: [], sheets: [], aerial: [], tank: [], junk: [], tube: [], sign: [], board: [], plant: [], rack: [], line: [], planks: [], gate: [], meter: [], lantern: [], car: [], taxi: [], van: [], minibus: [], bus: [], truck: [] };
   const walls = []; // one entry per lot: { color, seed, faces: pieces of the upper walls with their style, shops: ground floor of each lower edge }
   const jitter = (c, k = .12) => { const m = between(1 - k, 1 + k); return c.map((v) => v * m * between(1 - k * .2, 1 + k * .2)); }; // lighter or darker, hardly another hue
   const hang = [];
@@ -63,9 +64,22 @@ export function dress(plan, layout, solids) {
         }
         if (clear > .8 && clear < 5 && e.l > 1) { // as in the photographs of the alleys: the way is crossed by wires at every few steps, the corners are full
           const l = clear + .2, side = (list, t, y, off, o) => put(list, t, y, off, o);
-          for (let t = more() * 3; t < e.l; t += 2.5 + more() * 5) items.tangle.push({ x: e.a[0] + e.tx * t + e.nx * l / 2, y: g(t) + 3.7 + more() * more() * 5, z: e.a[1] + e.tz * t + e.nz * l / 2, rot: rot + Math.PI / 2 + (more() - .5) * .5, sx: l, sy: .6 + more() * .6, sz: .7 + more() * 1.4, color: [.045, .045, .05] });
-          if (more() < .42) { const t = e.l * (.2 + more() * .6); side(items.tin, t, g(t) + 3.5 + more() * 1.3, .02, { sx: 1.1 + more() * 1.7, sy: .7 + more() * 1.1, sz: Math.min(1.7, clear * (.5 + more() * .4)), color: [.3, .29, .27].map((v) => v * (.6 + more() * .9)) }); }
-          if (clear > 1.3 && e.l > 1.6 && more() < .3) { const t = .5 + more() * (e.l - 1.2); side(items.basket, t, g(t) - .02, .33, { sx: 1, sy: .8 + more() * .4, color: [.34 + more() * .12, .24 + more() * .06, .13] }); }
+          const held = (t, y) => [-.3, clear + .4].every((o) => [.1, .7].every((h) => solids.at(e.a[0] + e.tx * t + e.nx * o, y + h, e.a[1] + e.tz * t + e.nz * o))); // a wall at both ends to hang from
+          for (let t = more() * 3; t < e.l; t += 1.8 + more() * 3.6) {
+            const o = { x: e.a[0] + e.tx * t + e.nx * l / 2, y: g(t) + 3.15 + more() * more() * 5, z: e.a[1] + e.tz * t + e.nz * l / 2, rot: rot + Math.PI / 2 + (more() - .5) * .5, sx: l, sy: .6 + more() * .6, sz: .7 + more() * 1.4, color: [.045, .045, .05] };
+            if (held(t, o.y)) items.tangle.push(o);
+          }
+          const iron = () => [.3, .29, .27].map((v) => v * (.6 + more() * .9));
+          if (more() < .5) { const t = e.l * (.2 + more() * .6); side(items.tin, t, g(t) + 3.3 + more() * 1.4, .02, { sx: 1.1 + more() * 1.7, sy: .7 + more() * 1.1, sz: Math.min(1.7, clear * (.5 + more() * .4)), color: iron() }); }
+          if (clear > 1.6 && e.l > 1.5 && more() < .6) { // and a low one over a door, down to just above the heads: the plane has to keep to the other side
+            const sx = Math.min(e.l - .2, 1.2 + more() * 1.5), t = sx / 2 + .1 + more() * (e.l - sx - .2), y = g(t) + 2.75 + more() * .4, sz = Math.min(.95, clear - 1.1), sy = .5 + more() * .5, at = (q, o) => [e.a[0] + e.tx * q + e.nx * o, e.a[1] + e.tz * q + e.nz * o];
+            const way = [-.5, -.25, 0, .25, .5].every((q) => [.15, .5, .95].every((o) => [-.5, -.1, .3].every((h) => !solids.at(...((p) => [p[0], y + h, p[1]])(at(t + q * (sx + .8), sz + o)))))); // a metre left free beside it
+            if (way) side(items.tin, t, y, .02, { sx, sy, sz, color: iron() }), solids.hang([at(t - sx / 2, 0), at(t + sx / 2, 0), at(t + sx / 2, sz), at(t - sx / 2, sz)], y - .46 * sy, y + .05);
+          }
+          for (let t = .4 + more() * 2; t < e.l - .3; t += 1.6 + more() * 4) side(items.coil, t, g(t) + 2.35 + more() * .7, .02, { sx: .8 + more() * .6, sy: .8 + more() * .7, color: [1, 1, 1] });
+          if (clear > 1.15 && e.l > 1.5 && more() < .34) { const t = .7 + more() * (e.l - 1.4); side(items.heap, t, g(t) - .03, .34, { sx: .8 + more() * .5, sy: .75 + more() * .6, sz: .7 + more() * .3, color: [[.12, .12, .13], [.42, .41, .38], [.14, .2, .3], [.4, .36, .28]][Math.floor(more() * 4)] }); }
+          if (clear > 1.2 && e.l > 1.4 && more() < .26) { const t = .4 + more() * (e.l - 1); side(items.barrel, t, g(t) - .02, .3, { color: [[.08, .17, .34], [.5, .5, .47], [.1, .22, .17]][Math.floor(more() * 3)] }); }
+          if (clear > 1.3 && e.l > 1.6 && more() < .36) { const t = .5 + more() * (e.l - 1.2); side(items.basket, t, g(t) - .02, .33, { sx: 1, sy: .8 + more() * .4, color: [.34 + more() * .12, .24 + more() * .06, .13] }); }
           for (let t = more() * 4; t < e.l; t += 2 + more() * 5) side(items.litter, t, g(t), .35, { sx: .8 + more() * .8, sz: .7 + more() * .5, color: [1, 1, 1] });
         }
         if (rnd() < .5) put(items.pipe, between(.15, e.l - .15), g(0) - .2, .07, { sy: base + OVERHANG - g(0) + .2, sx: between(.8, 1.4), color: jitter(pick([[.45, .45, .43], [.36, .24, .17]])) });
@@ -119,9 +133,14 @@ export function dress(plan, layout, solids) {
     // rooftop life
     if (lot.floors < 3) return;
     const bare = (m) => { const p = spot(lot.upper, m, rnd); return p && solids.top(...p) < top + .1 ? p : null; }, size = area(lot.upper) / 60;
-    for (let k = 0, n = 2 + Math.floor(rnd() * 6); k < n; k++) { const p = spot(lot.upper, .35, rnd); if (p && solids.top(...p) < top + .1) items.aerial.push({ x: p[0], y: top, z: p[1], rot: between(-.5, .5), sx: between(.8, 1.2), sy: between(.8, 1.5), sz: 1, color: [.3, .3, .29] }); }
+    for (let k = 0, n = 5 + Math.floor(rnd() * 9); k < n; k++) { const p = spot(lot.upper, .35, rnd); if (p && solids.top(...p) < top + .1) items.aerial.push({ x: p[0], y: top, z: p[1], rot: between(-.5, .5), sx: between(.8, 1.2), sy: between(.8, 1.5), sz: 1, color: [.3, .3, .29] }); }
     for (let k = 0; k < 2; k++) if (rnd() < .45) { const p = spot(lot.upper, .8, rnd); if (p && solids.top(...p) < top + .1) items.tank.push({ x: p[0], y: top, z: p[1], rot: rnd(), sx: between(.8, 1.2), sy: between(.8, 1.3), sz: between(.8, 1.2), color: jitter(pick([[.5, .52, .52], [.35, .45, .5], [.56, .53, .46]])) }); }
     for (let k = 0, n = Math.round(between(1.2, 4) * Math.min(3, size)); k < n; k++) { const p = bare(.6); if (p) items.line.push({ x: p[0], y: top, z: p[1], rot: between(-.35, .35) + (rnd() < .5 ? 1.57 : 0), sx: between(.6, 1.1), sy: between(.9, 1.05), color: jitter(pick(CLOTH)) }); }
+    for (let k = 0, n = Math.round((.8 + more() * 1.8) * Math.min(3, size)); k < n; k++) { // rows of poles and lines side by side, full of washing, as in the photograph
+      const p = spot(lot.upper, 1, more); if (!p) continue; const a = (more() < .5 ? 1.57 : 0) + (more() - .5) * .5, c = BRIGHT[Math.floor(more() * 8)], m = 2 + Math.floor(more() * 3);
+      for (let q = 0; q < m; q++) { const x = p[0] + Math.sin(a) * q * .55, z = p[1] + Math.cos(a) * q * .55; if (solids.top(x, z) < top + .1 && solids.top(x, z) > top - .2) items.line.push({ x, y: top, z, rot: a, sx: .55 + more() * .35, sy: .8 + more() * .25, color: jitter(q % 2 ? BRIGHT[Math.floor(more() * 8)] : c) }); }
+    }
+    for (let k = 0, n = Math.round((3 + more() * 6) * Math.min(3, size)); k < n; k++) { const p = spot(lot.upper, .7, more), y = p && solids.top(...p); if (p && y < top + 4 && y > top - .2) items.patch.push({ x: p[0], y: y + .02, z: p[1], rot: more() * 6.3, sx: .7 + more() * 1, sy: .6 + more() * .9, sz: .7 + more() * .9, color: jitter([[.3, .3, .29], [.24, .17, .12], [.45, .45, .43], [.17, .2, .25], [.36, .2, .14], [.5, .49, .45], [.2, .24, .2]][Math.floor(more() * 7)], .25) }); }
     for (let k = 0, n = Math.round(between(.8, 3) * Math.min(3, size)); k < n; k++) { const p = bare(.8); if (p) items.planks.push({ x: p[0], y: top, z: p[1], rot: rnd() * 6.3, sx: between(.5, 1), sy: between(.7, 1.6), sz: between(.7, 1.4), color: jitter([.3, .25, .18], .3) }); }
     for (let k = 0, n = 4 + Math.floor(between(3, 9) * Math.min(3, size)); k < n; k++) { const p = spot(lot.upper, .5, rnd); if (p && solids.top(...p) < top + .1) items.junk.push({ x: p[0], y: top, z: p[1], rot: rnd() * 6.3, sx: between(.4, 1.7), sy: between(.35, 1.2), sz: between(.4, 1.5), color: jitter(pick([[.2, .15, .1], [.4, .39, .36], [.13, .16, .2], [.26, .1, .07], [.15, .15, .14], [.55, .54, .51], [.11, .14, .1], [.16, .17, .18]]), .25) }); }
     for (let k = 0; k < 3; k++) if (rnd() < .45) { const p = spot(lot.upper, .5, rnd); if (p && solids.top(...p) < top + .1) items.plant.push({ x: p[0], y: top + .1, z: p[1], rot: rnd() * 6, sx: between(.8, 1.8), color: [1, 1, 1] }); }
@@ -131,7 +150,7 @@ export function dress(plan, layout, solids) {
   // cages are solid for the plane; the space under them stays free
   for (const { e, y0, y1 } of hang) { const o = .85; solids.hang([e.a, e.b, [e.b[0] + e.nx * o, e.b[1] + e.nz * o], [e.a[0] + e.nx * o, e.a[1] + e.nz * o]], y0, y1); }
   // left-hand traffic and parked vehicles: typical shapes of the period, no makes
-  const SIZE = { car: [2.15, .83, 1.36], taxi: [2.15, .83, 1.36], van: [2.3, .86, 1.95], minibus: [3, 1, 2.5], bus: [5.3, 1.25, 4.4], truck: [3.2, 1.05, 2.7] };
+  const SIZE = { car: [2.15, .83, 1.36], taxi: [2.15, .83, 1.36], van: [2.3, .86, 1.95], minibus: [3, 1, 2.5], bus: [5.3, 1.25, 4.4], truck: [3.2, 1.06, 2.95] };
   const PAINTS = { car: [[.42, .42, .4], [.05, .055, .06], [.05, .08, .16], [.3, .26, .18], [.16, .02, .02], [.09, .14, .1]], taxi: [[.34, .02, .018]], van: [[.42, .42, .39], [.2, .25, .3], [.36, .33, .24]], minibus: [[.5, .46, .33]], bus: [[.26, .022, .02]], truck: [[.08, .16, .22], [.09, .17, .11], [.3, .28, .22]] };
   const vehicle = (kind, x, z, rot) => {
     const [hx, hz, h] = SIZE[kind], poly = rect(x, z, hx, hz, rot), y = groundY(x, z);
@@ -145,6 +164,9 @@ export function dress(plan, layout, solids) {
     for (const p of along(r.pts, 6.6, side * (r.w / 2 - 1))) if (r.w > 6 && rnd() < .3) vehicle(pick(['car', 'van', 'truck', 'van', 'car']), p.x, p.z, p.rot + turn);
   }
   for (const [x, z] of [[32, 88], [48, 84], [52, 101], [90, 90], [91, 94]]) vehicle(rnd() < .5 ? 'van' : 'car', x, z, between(0, 6));
+  // The two guns of 1802: known in the city before and after the clearance, their place in 1989 is an inference (see SOURCES.md).
+  { const { at, w } = layout.gate, out = [at(0, -1)[0] - at(0, 0)[0], at(0, -1)[1] - at(0, 0)[1]], rot = Math.atan2(out[0], out[1]);
+    for (const t of [-1.1, w + 1.1]) { const [x, z] = at(t, -2), y = groundY(x, z); items.cannon.push({ x, y: y - .02, z, rot, color: [1, 1, 1] }); solids.stand(rect(x, z, 1.4, .3, Math.atan2(out[1], out[0])), y + .85); } }
   for (const l of layout.lamps) if (l.kind === 'tube' || l.kind === 'bulb') items.tube.push({ x: l.x, y: l.y, z: l.z, rot: Math.atan2(l.nx, l.nz), sx: l.kind === 'bulb' ? .12 : 1, color: l.color }); else if (l.kind === 'street') items.lantern.push({ x: l.x, y: l.y, z: l.z, rot: Math.atan2(l.nx, l.nz), color: l.color });
   return { walls, items };
 }

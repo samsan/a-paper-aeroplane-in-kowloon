@@ -6,7 +6,7 @@
 // direction it mostly comes from, so that walls facing the light end up brighter than walls facing away.
 import { Solids, groundY, setTerrain } from '../src/collision.js';
 import { createLayout } from '../src/layout.js';
-import { GRID, LAMP_REACH, MOODS, SUN, TOP } from '../src/light-grid.js';
+import { GRID, LAMP_REACH, MOODS, SUN, TOP, lampPower } from '../src/light-grid.js';
 
 const VOXEL = 0.5; // metres; the walls the light bounces off
 const V = { nx: GRID.nx / VOXEL, ny: Math.round(GRID.ny * GRID.dy / VOXEL), nz: GRID.nz / VOXEL };
@@ -172,7 +172,7 @@ function work({ vox, dist, floor, at, valid, lamps, sky, mood, round, rays, from
       if (d > LAMP_REACH) continue;
       const u = [dx / d, dy / d, dz / d], front = l.kind === 'street' ? Math.max(.1, u[1]) : .35 + .65 * Math.max(0, -(u[0] * l.nx + u[2] * l.nz));
       if (d > 1 && march(x, y, z, u[0], u[1], u[2], d / VOXEL - 1.2) < d / VOXEL - 1.3) continue;
-      const e = l.power * M.lamps * front / (4 * Math.PI) / Math.max(.35, d * d) * (1 - d / LAMP_REACH) ** .5;
+      const e = lampPower(l, M) * front / (4 * Math.PI) / Math.max(.35, d * d) * (1 - d / LAMP_REACH) ** .5;
       const c = l.color, lum = c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
       m = [m[0] + e * c[0], m[1] + e * c[1], m[2] + e * c[2], m[3] + e * lum * u[0], m[4] + e * lum * u[1], m[5] + e * lum * u[2]];
     }

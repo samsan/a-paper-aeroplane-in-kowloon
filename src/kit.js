@@ -3,63 +3,8 @@
 import * as THREE from '../vendor/three.module.js';
 import { LAYER, lit } from './materials.js';
 import { U } from './light.js';
-
-// What a face is made of, beyond its photographic layer.
-const M = { solid: 0, bars: 1, grille: 2, cloth: 3, lamp: 4, sign: 5, glass: 6, leaf: 7, farCage: 8, farGlazed: 9, enamel: 10, window: 11, head: 12, tail: 13, gate: 14, sodium: 15 };
-
-class Part {
-  position = []; normal = []; color = []; uv = []; mode = []; index = [];
-  // Corner o, sides a and b (the normal is a x b). uv in metres. tinted: takes the colour of the instance.
-  quad(o, a, b, { color = [1, 1, 1], layer = LAYER.render, mode = M.solid, tinted = true, uv } = {}) {
-    const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n) || 1, k = this.position.length / 3;
-    const la = Math.hypot(...a), lb = Math.hypot(...b), t = uv ?? [[0, 0], [la, 0], [la, lb], [0, lb]];
-    [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([s, r], i) => {
-      this.position.push(o[0] + a[0] * s + b[0] * r, o[1] + a[1] * s + b[1] * r, o[2] + a[2] * s + b[2] * r);
-      this.normal.push(n[0] / l, n[1] / l, n[2] / l); this.color.push(...color); this.uv.push(...t[i], layer); this.mode.push(mode, tinted ? 1 : 0);
-    });
-    this.index.push(k, k + 1, k + 2, k, k + 2, k + 3);
-    return this;
-  }
-  // any four corners, anticlockwise from outside; `out` lifts the face off what is behind it
-  hex(a, b, c, d, o = {}, out = 0) {
-    const u = b.map((v, i) => v - a[i]), w = d.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1, k = this.position.length / 3;
-    for (const p of [a, b, c, d]) { this.position.push(...p.map((v, i) => v + n[i] / l * out)); this.normal.push(...n.map((v) => v / l)); this.color.push(...(o.color ?? [1, 1, 1])); this.uv.push(p[0] + p[2], p[1], o.layer ?? LAYER.render); this.mode.push(o.mode ?? M.solid, o.tinted === false ? 0 : 1); }
-    this.index.push(k, k + 1, k + 2, k, k + 2, k + 3); return this;
-  }
-  disc(c, r, side, sides, o = {}) { for (let i = 0; i < sides; i += 2) { const at = (t) => [c[0] + Math.cos(t * side) * r, c[1] + Math.sin(t * side) * r, c[2]], s = 2 * Math.PI / sides; this.hex(c, at(i * s), at((i + 1) * s), at((i + 2) * s), o); } return this; }
-  box(x0, y0, z0, x1, y1, z1, o = {}, skip = '') {
-    const w = x1 - x0, h = y1 - y0, d = z1 - z0, q = (c, ...a) => skip.includes(c) || this.quad(...a, o);
-    q('f', [x0, y0, z1], [w, 0, 0], [0, h, 0]); q('k', [x1, y0, z0], [-w, 0, 0], [0, h, 0]);
-    q('r', [x1, y0, z1], [0, 0, -d], [0, h, 0]); q('l', [x0, y0, z0], [0, 0, d], [0, h, 0]);
-    q('t', [x0, y1, z1], [w, 0, 0], [0, 0, -d]); q('b', [x0, y0, z0], [w, 0, 0], [0, 0, d]);
-    return this;
-  }
-  tube(from, to, r, sides, o = {}) {
-    const d = to.map((v, i) => v - from[i]), l = Math.hypot(...d), w = d.map((v) => v / l), s = Math.abs(w[1]) > .9 ? [1, 0, 0] : [0, 1, 0];
-    const a = [w[1] * s[2] - w[2] * s[1], w[2] * s[0] - w[0] * s[2], w[0] * s[1] - w[1] * s[0]], la = Math.hypot(...a), A = a.map((v) => v / la);
-    const B = [w[1] * A[2] - w[2] * A[1], w[2] * A[0] - w[0] * A[2], w[0] * A[1] - w[1] * A[0]], k = this.position.length / 3;
-    for (let i = 0; i <= sides; i++) {
-      const t = i / sides * 2 * Math.PI, n = A.map((v, c) => v * Math.cos(t) + B[c] * Math.sin(t));
-      for (const [e, p] of [[0, from], [1, to]]) {
-        this.position.push(p[0] + n[0] * r, p[1] + n[1] * r, p[2] + n[2] * r); this.normal.push(...n); this.color.push(...(o.color ?? [1, 1, 1]));
-        this.uv.push(i / sides * 6.283 * r, e * l, o.layer ?? LAYER.render); this.mode.push(o.mode ?? M.solid, o.tinted === false ? 0 : 1);
-      }
-      if (i < sides) { const c = k + i * 2; this.index.push(c, c + 2, c + 1, c + 1, c + 2, c + 3); }
-    }
-    return this;
-  }
-  cup(c, r0, r1, h, sides, o = {}) { // open vessel, r0 wide at the bottom and r1 at the rim
-    const at = (i, r, y) => [c[0] + Math.cos(i / sides * 6.2832) * r, c[1] + y, c[2] - Math.sin(i / sides * 6.2832) * r];
-    for (let i = 0; i < sides; i++) this.hex(at(i, r0, 0), at(i + 1, r0, 0), at(i + 1, r1, h), at(i, r1, h), o);
-    return this;
-  }
-  geometry() {
-    const g = new THREE.BufferGeometry(), set = (name, data, n) => g.setAttribute(name, new THREE.Float32BufferAttribute(data, n));
-    set('position', this.position, 3); set('normal', this.normal, 3); set('color', this.color, 3); set('aUv', this.uv, 3); set('aMode', this.mode, 2);
-    g.setIndex(this.index);
-    return g;
-  }
-}
+import { M, Part } from './part.js';
+import { fleet } from './vehicles.js';
 
 const IRON = [.16, .15, .14];
 function cage(kind) {
@@ -82,45 +27,6 @@ function cage(kind) {
   far.quad([-.5, 0, d], [1, 0, 0], [0, h, 0], { mode, uv, layer }); far.quad([.5, 0, d], [0, 0, -d], [0, h, 0], { mode, uv, layer }); far.quad([-.5, 0, 0], [0, 0, d], [0, h, 0], { mode, uv, layer });
   far.quad([-.5, h, d + .1], [1, 0, 0], [0, .15, -d - .1], { layer: LAYER.corrugated, color: [.28, .26, .23], tinted: false }); far.quad([-.5, 0, 0], [1, 0, 0], [0, 0, d], { color: [.25, .24, .22], tinted: false });
   return [near, far];
-}
-
-// A vehicle from the outline of its side. Local x points forward; the origin is on the ground under its middle.
-function vehicle({ top, floor = .3, wide, cabin, wheels, radius = .31, glass = [], band, lights, box }) {
-  const n = new Part(), f = new Part(), body = { mode: M.enamel }, dark = { color: [.03, .03, .03], tinted: false, layer: LAYER.dirty }, pane = { mode: M.window, tinted: false };
-  const shell = (p, line, w0, w1, y0, o) => { // strips along the outline, sides included
-    for (let i = 0; i + 1 < line.length; i++) {
-      const [a, b] = [line[i], line[i + 1]], W = (y) => w0 + (w1 - w0) * Math.max(0, (y - y0) / (Math.max(...line.map((q) => q[1])) - y0));
-      const wa = W(a[1]), wb = W(b[1]), A = [a[0], a[1], wa], B = [b[0], b[1], wb], A2 = [a[0], a[1], -wa], B2 = [b[0], b[1], -wb];
-      p.hex(A, B, B2, A2, o); if (b[0] - a[0] > .01) { p.hex([a[0], y0, w0], [b[0], y0, w0], B, A, o); p.hex([b[0], y0, -w0], [a[0], y0, -w0], A2, B2, o); }
-    } };
-  for (const p of [n, f]) {
-    shell(p, top, wide, wide * .985, floor, body);
-    if (cabin) { shell(p, cabin.slice(0, 4), wide * .95, wide * .78, cabin[0][1], pane); const [, r0, r1] = cabin; p.box(r0[0] - .04, r0[1] - .03, -wide * .8, r1[0] + .04, r1[1] + .025, wide * .8, cabin[4] ?? body, 'b'); }
-    for (const [x0, x1, y0, y1] of glass) for (const z of [wide + .012, -wide - .012]) p.quad(z > 0 ? [x0, y0, z] : [x1, y0, z], [z > 0 ? x1 - x0 : x0 - x1, 0, 0], [0, y1 - y0, 0], pane);
-    if (band) for (const z of [wide + .009, -wide - .009]) { const [x0, x1, y0, y1, color] = band; p.quad(z > 0 ? [x0, y0, z] : [x1, y0, z], [z > 0 ? x1 - x0 : x0 - x1, 0, 0], [0, y1 - y0, 0], { mode: M.enamel, color, tinted: false }); }
-    if (box) p.box(...box, { layer: LAYER.corrugated, color: [.28, .3, .26], tinted: false });
-    for (const x of wheels) for (const z of [-1, 1]) { const out = z * (wide + .015), s = p === n ? 12 : 6; p.tube([x, radius, out - z * .24], [x, radius, out], radius, s, dark); p.disc([x, radius, out], radius, z, s, dark); if (p === n) { p.disc([x, radius, out + z * .006], radius * .58, z, 10, { color: [.3, .3, .3], tinted: false }); p.disc([x, radius * 1.06, out - z * .012], radius * 1.22, z, 12, { color: [.015, .015, .015], tinted: false }); } }
-  }
-  const [x0, x1, y, w] = lights;
-  for (const s of [-1, 1]) { n.box(x1 - .01, y, s * w - .14, x1 + .02, y + .15, s * w + .14, { mode: M.head, tinted: false }, 'kb'); n.box(x0 - .02, y, s * w - .14, x0 + .01, y + .13, s * w + .14, { mode: M.tail, tinted: false }, 'fb'); }
-  n.box(x1 - .02, y - .22, -wide * .96, x1 + .09, y - .06, wide * .96, { color: [.2, .2, .2], tinted: false }, 'l'); n.box(x0 - .09, y - .22, -wide * .96, x0 + .02, y - .06, wide * .96, { color: [.2, .2, .2], tinted: false }, 'r');
-  n.box(x1 + .0, y + .01, -w + .2, x1 + .015, y + .13, w - .2, dark, 'l'); n.box(x1 + .09, y - .2, -.24, x1 + .1, y - .1, .24, { color: [.6, .6, .55], tinted: false }, 'l'); n.box(x0 - .1, y - .2, -.24, x0 - .09, y - .1, .24, { color: [.55, .45, .08], tinted: false }, 'r');
-  return [n, f];
-}
-function fleet(P) {
-  const sedan = { top: [[-2.15, .34], [-2.14, .8], [-2.08, .9], [-1.2, .95], [.72, .95], [1.95, .84], [2.12, .74], [2.15, .34]], wide: .82, wheels: [-1.32, 1.36], lights: [-2.15, 2.15, .58, .58], glass: [] };
-  P.car = vehicle({ ...sedan, cabin: [[-1.45, .95], [-.95, 1.37], [.12, 1.37], [.78, .95]] });
-  P.taxi = vehicle({ ...sedan, cabin: [[-1.45, .95], [-.95, 1.37], [.12, 1.37], [.78, .95], { mode: M.enamel, color: [.42, .42, .4], tinted: false }] });
-  P.taxi[0].box(-.5, 1.39, -.26, -.36, 1.53, .26, { mode: M.head, tinted: false }, 'b');
-  P.van = vehicle({ top: [[-2.3, .36], [-2.28, 1.8], [-2.2, 1.93], [1.2, 1.95], [1.4, 1.9], [2.12, 1.1], [2.28, 1.0], [2.3, .36]], wide: .85, wheels: [-1.45, 1.5], lights: [-2.3, 2.3, .68, .6], glass: [[.45, 1.3, 1.1, 1.7], [-.8, .3, 1.1, 1.7], [-2.05, -.95, 1.1, 1.7]] });
-  P.minibus = vehicle({ top: [[-3, .4], [-2.98, 2.35], [-2.85, 2.48], [2.45, 2.5], [2.68, 2.4], [2.96, 1.2], [3, .4]], wide: .98, radius: .36, wheels: [-1.75, 1.95], lights: [-3, 3, .72, .7], glass: [[1.55, 2.55, 1.2, 2.1], [.45, 1.4, 1.2, 2.1], [-.65, .3, 1.2, 2.1], [-1.75, -.8, 1.2, 2.1], [-2.8, -1.9, 1.2, 2.1]], band: [-2.96, 2.94, .86, 1.02, [.3, .025, .02]] });
-  const rows = []; for (let i = 0; i < 8; i++) for (const y of [1.35, 3.05]) rows.push([-5 + i * 1.22, -5 + i * 1.22 + 1.06, y, y + .78]);
-  P.bus = vehicle({ top: [[-5.3, .42], [-5.28, 4.2], [-5.1, 4.38], [5, 4.4], [5.22, 4.2], [5.3, .42]], wide: 1.22, radius: .48, wheels: [-2.9, 3.3], lights: [-5.3, 5.3, .8, .9], glass: rows, band: [-5.26, 5.26, 2.36, 2.72, [.45, .42, .34]] });
-  P.truck = vehicle({ top: [[1.5, .55], [1.52, 2.1], [1.62, 2.16], [2.7, 2.16], [3.1, 1.3], [3.18, 1.2], [3.2, .55]], floor: .5, wide: 1, radius: .42, wheels: [-2, 2.35], lights: [-3.2, 3.2, .72, .74], glass: [[1.85, 2.7, 1.3, 1.95]], box: [-3.2, .8, -1.06, 1.4, 2.7, 1.06] });
-  // windscreens
-  const pane = { mode: M.window, tinted: false };
-  P.van[0].hex([1.46, 1.84, .76], [2.08, 1.15, .78], [2.08, 1.15, -.78], [1.46, 1.84, -.76], pane, .015); P.minibus[0].hex([2.74, 2.2, .88], [2.955, 1.28, .9], [2.955, 1.28, -.9], [2.74, 2.2, -.88], pane, .015);
-  P.bus[0].hex([5.25, 2.2, 1.12], [5.29, 1.3, 1.12], [5.29, 1.3, -1.12], [5.25, 2.2, -1.12], pane, .02); P.bus[0].hex([5.2, 3.95, 1.12], [5.24, 3.1, 1.12], [5.24, 3.1, -1.12], [5.2, 3.95, -1.12], pane, .03); P.truck[0].hex([2.76, 2.06, .88], [3.08, 1.36, .88], [3.08, 1.36, -.88], [2.76, 2.06, -.88], pane, .015);
 }
 
 function parts() {
@@ -158,6 +64,19 @@ function parts() {
   { const n = new Part(), bag = [[.4, .4, .38], [.2, .15, .12], [.3, .31, .32], [.3, .26, .2], [.46, .45, .42]]; // paper, rags and plastic bags trodden into the corners
     for (let k = 0; k < 9; k++) { const a = k * 2.4, d = .12 + .07 * k, x = Math.cos(a) * d, z = Math.sin(a) * d * .6, w = .05 + k % 4 * .03, o = { layer: LAYER.dirty, color: bag[k % 5], tinted: false }; n.hex([x - w, .05, z + w], [x + w, .052, z + w * .7], [x + w * .7, .054, z - w], [x - w * .8, .05, z - w * .8], o); if (k % 3 === 0) for (const [p, q] of [[[-w, w], [w, w]], [[w, w], [w, -w]], [[w, -w], [-w, -w]], [[-w, -w], [-w, w]]]) { const s = .55, lift = .05 + k * .008; n.hex([x + p[0] * 1.3, .02, z + p[1] * 1.3], [x + q[0] * 1.3, .02, z + q[1] * 1.3], [x + q[0] * s + .02, lift + .03, z + q[1] * s], [x + p[0] * s + .02, lift, z + p[1] * s], o); } if (k % 3 === 0) n.hex([x - w * .55 + .02, .09, z + w * .55], [x + w * .55 + .02, .1, z + w * .55], [x + w * .55 + .02, .1, z - w * .55], [x - w * .55 + .02, .09, z - w * .55], o); }
     P.litter = [n, n]; }
+  { const n = new Part(), f = new Part(), wire = { color: [.05, .05, .055], tinted: false }; // spare cable coiled on a nail, its end hanging down
+    for (let k = 0; k < 5; k++) { const r = .11 + k * .022, cx = (k % 2 - .5) * .04, at = (i) => { const a = i / 18 * 6.2832; return [cx + Math.sin(a) * r * (.8 + .1 * Math.sin(a * 2 + k)), -r + Math.cos(a) * r - k * .012, .04 + k * .008]; }; for (let i = 0; i < 18; i++) n.tube(at(i), at(i + 1), .005, 3, wire); }
+    n.tube([.05, -.3, .06], [.09, -.62, .07], .005, 3, wire).tube([.09, -.62, .07], [.05, -.9, .05], .005, 3, wire).tube([-.5, .12, .03], [-.2, .02, .04], .006, 3, wire).tube([-.2, .02, .04], [.02, 0, .05], .006, 3, wire).tube([.02, 0, .05], [.3, .01, .04], .006, 3, wire).tube([.3, .01, .04], [.6, .1, .03], .006, 3, wire); f.quad([-.14, -.36, .06], [.28, 0, 0], [0, .36, 0], { ...wire, color: [.09, .09, .09] });
+    P.coil = [n, f]; }
+  { const n = new Part(), f = new Part(), o = (c) => ({ layer: LAYER.dirty, color: c, tinted: false }), soft = { layer: LAYER.dirty }; // rubbish bags, a carton, a crate
+    n.lump([0, 0, 0], .27, .42, 0, soft).lump([.42, 0, .06], .22, .33, 2, o([.1, .1, .11])).lump([-.38, 0, .1], .2, .28, 4, o([.75, .74, .7])).lump([.12, .3, -.06], .2, .3, 5, o([.5, .16, .15])).lump([.2, 0, .3], .15, .19, 7, o([.36, .36, .34]));
+    n.box(-.78, 0, -.18, -.42, .3, .14, o([.5, .38, .24]), 'b').hex([-.8, .3, .14], [-.44, .3, .14], [-.42, .37, .3], [-.78, .36, .3], o([.45, .34, .22])).hex([-.42, .37, .3], [-.44, .3, .14], [-.8, .3, .14], [-.78, .36, .3], o([.3, .22, .15]));
+    f.lump([0, 0, 0], .3, .55, 0, soft).box(-.78, 0, -.18, -.42, .3, .14, o([.5, .38, .24]), 'b').box(.25, 0, -.12, .62, .3, .2, o([.1, .1, .11]), 'b'); P.heap = [n, f]; }
+  { const n = new Part(), f = new Part(), o = { layer: LAYER.render }; // plastic drum for water, with a pail beside it
+    for (const [p, s] of [[n, 14], [f, 7]]) p.tube([0, 0, 0], [0, .72, 0], .24, s, o).tube([0, .72, 0], [0, .82, 0], .2, s, o); for (const y of [.02, .24, .48, .7]) n.tube([0, y, 0], [0, y + .03, 0], .252, 14, o); n.cup([0, .5, 0], .19, .19, .3, 14, { ...o, color: [.4, .4, .4] }); n.box(-.17, .74, -.17, .17, .76, .17, { color: [.02, .025, .025], tinted: false, layer: LAYER.dirty }, 'b');
+    n.cup([.44, 0, .08], .11, .15, .26, 12, { layer: LAYER.render, color: [.42, .08, .06], tinted: false }).cup([.44, .02, .08], .1, .14, .22, 12, { color: [.2, .04, .03], tinted: false }); P.barrel = [n, f]; }
+  { const n = new Part(), sheet = { layer: LAYER.corrugated, uv: [[0, 0], [1.6, 0], [1.6, 1.2], [0, 1.2]] }; // odd sheets of iron, board and canvas lying about on the roofs
+    n.hex([-.5, .05, .5], [.5, .12, .46], [.46, .3, -.5], [-.52, .2, -.46], sheet).hex([-.95, .02, .3], [-.2, .06, .62], [-.45, .1, 1.0], [-1.05, .03, .85], { layer: LAYER.dirty, color: [.8, .78, .75] }).hex([.35, .03, -.2], [1.0, .05, -.05], [.95, .16, -.75], [.4, .1, -.8], { layer: LAYER.dirty, color: [1.3, 1.25, 1.2] }); P.patch = [n, n]; }
   for (const [name, list] of [['washing', [['shirt', .34], ['trousers', .78], ['towel', 1.2], ['shirt', 1.66]]], ['sheets', [['towel', .3], ['sheet', .86], ['vest', 1.4], ['trousers', 1.74]]]]) { // washing on a pole
     const n = new Part(), f = new Part(), tone = [[1, 1, 1], [.66, .68, .78], [1.1, 1, .85], [.5, .46, .44]];
     n.tube([0, 0, 0], [0, .12, 2], .016, 4, { color: [.42, .34, .2], tinted: false });
@@ -195,11 +114,15 @@ function parts() {
   { const n = new Part(), f = new Part(), o = { mode: M.gate, uv: [[0, 0], [1, 0], [1, 1], [0, 1]] }; for (const p of [n, f]) p.quad([-.5, 0, .05], [1, 0, 0], [0, 1, 0], o); n.box(-.54, 0, 0, -.49, 1.02, .08, { color: [.5, .5, .5] }, 'kb').box(.49, 0, 0, .54, 1.02, .08, { color: [.5, .5, .5] }, 'kb').box(-.54, 1, 0, .54, 1.04, .1, { color: [.5, .5, .5] }, 'k'); P.gate = [n, f]; }
   { const n = new Part(), d = { color: [.05, .05, .05], tinted: false }; n.box(-.16, 0, 0, .16, .42, .16, {}, 'k').box(-.1, .2, .16, .1, .34, .165, d, 'k').box(-.42, .06, 0, -.2, .34, .12, { color: [.8, .8, .78] }, 'k').tube([0, .42, .06], [0, 1.9, .06], .016, 4, d).tube([-.3, .34, .05], [-.3, 1.9, .05], .012, 4, d).tube([.1, 0, .06], [.1, -.7, .06], .014, 4, d); P.meter = [n, n]; }
   { const n = new Part(); n.box(-.16, 0, -.34, .16, .1, .34, { color: [.3, .31, .3], tinted: false }, 'b').quad([-.14, -.02, -.3], [.28, 0, 0], [0, 0, .6], { mode: M.sodium }); n.hex([-.14, 0, .3], [.14, 0, .3], [.14, -.05, .2], [-.14, -.05, .2], { mode: M.sodium }); P.lantern = [n, n]; }
+  { const n = new Part(), iron = { layer: LAYER.rust, color: [.2, .19, .18], tinted: false }, stone = { layer: LAYER.granite, color: [.42, .41, .39], tinted: false }, axis = .62; // old iron gun on two stones, its muzzle forward
+    const turn = (z, r) => Array.from({ length: 13 }, (_, i) => { const a = i / 12 * 6.2832; return [Math.cos(a) * r, axis + Math.sin(a) * r, z]; }); // outline after the usual shape of such guns: breech, rings, long taper, swelling at the mouth
+    n.sheet([[-1.42, .02], [-1.4, .07], [-1.32, .09], [-1.27, .05], [-1.22, .12], [-1.18, .235], [-1.08, .24], [-1.05, .215], [-.5, .2], [-.48, .22], [-.42, .22], [-.4, .19], [.25, .17], [.27, .19], [.33, .19], [.35, .155], [1.1, .13], [1.2, .15], [1.28, .165], [1.32, .15], [1.32, .07], [.9, .065]].map(([z, r]) => turn(z, r)).map((ring) => ring.reverse()), iron).disc([0, axis, .95], .07, 1, 12, { color: [.01, .01, .01], tinted: false });
+    n.tube([-.36, axis - .04, -.1], [.36, axis - .04, -.1], .065, 10, iron); for (const z of [-.75, .7]) n.box(-.28, 0, z - .16, .28, axis - (z < 0 ? .2 : .145), z + .16, stone, 'b'); P.cannon = [n, n]; }
   fleet(P);
   return P;
 }
-const REACH = { cage: 42, glazed: 42, bars: 42, ac: 40, hood: 30, awning: 45, pipe: 30, run: 22, cable: 26, tangle: 20, tin: 45, basket: 18, litter: 60, washing: 45, sheets: 45, aerial: 35, tank: 50, junk: 60, tube: 80, sign: 99, board: 99, plant: 40, rack: 34, line: 55, planks: 60, gate: 30, meter: 30, lantern: 99, car: 45, taxi: 45, van: 45, minibus: 55, bus: 70, truck: 50 };
-const HIDE = { ac: 420, pipe: 260, run: 60, cable: 60, tangle: 50, tin: 120, basket: 60, litter: 26, washing: 300, sheets: 300, aerial: 300, junk: 900, tube: 120, plant: 170, rack: 190, line: 900, planks: 420, gate: 90, meter: 40, hood: 330 }; // farther than this it is not drawn
+const REACH = { cage: 42, glazed: 42, bars: 42, ac: 40, hood: 30, awning: 45, pipe: 30, run: 22, cable: 26, tangle: 20, tin: 45, coil: 12, heap: 20, barrel: 20, patch: 60, cannon: 30, basket: 18, litter: 60, washing: 45, sheets: 45, aerial: 35, tank: 50, junk: 60, tube: 80, sign: 99, board: 99, plant: 40, rack: 34, line: 55, planks: 60, gate: 30, meter: 30, lantern: 99, car: 45, taxi: 45, van: 45, minibus: 55, bus: 70, truck: 50 };
+const HIDE = { ac: 420, pipe: 260, run: 60, cable: 60, tangle: 50, tin: 120, coil: 45, heap: 70, barrel: 70, basket: 60, litter: 26, washing: 300, sheets: 300, aerial: 300, junk: 900, tube: 120, plant: 170, rack: 190, line: 900, patch: 900, planks: 420, gate: 90, meter: 40, hood: 330 }; // farther than this it is not drawn
 
 function createMaterial(signs, leaves, quality) {
   const alphaBars = `
@@ -222,14 +145,18 @@ function createMaterial(signs, leaves, quality) {
       if (abs(vMode - 3.0) < 0.5) { float f = (1.0 - (aUv.y > 0.1 ? 1.0 : 0.0)); pos.x += f * (0.07 * sin(uTime * 1.7 + m[3].x + pos.z * 3.0) + 0.04 * sin(uTime * 3.1 + m[3].z)); nrm.y += 0.0; }
       if (vMode > 7.5 && vMode < 9.5) vPick = id;`,
     surface: `
-      vec3 a, r; float q; photo(vLayer, vUv, a, r, q); int mode = int(vMode + 0.5);
-      s.albedo = (vLayer == ${LAYER.rust} ? a * 1.4 : a * 2.5) * vColor; s.rough = clamp(q, 0.3, 1.0);
-      if (mode != 3 && mode != 7) s.normal = normalize(frame(face, vPos, vUv) * r);
-      float stain = noise(vec2(vUv.x * 3.0 + vPick * 40.0, vUv.y * 0.7 + vPos.y * 0.5)) * noise(vPos.xz * 1.3 + vPos.y * 0.4);
-      vec3 dirt = vec3(0.30, 0.27, 0.22), rust = vec3(0.30, 0.15, 0.07);
-      float worn = smoothstep(0.08, 0.5, stain); s.albedo *= 1.0 - 0.35 * noise(vPos.xz * 2.1 + vPos.y * 1.7);
+      int mode = int(vMode + 0.5); vec4 l = vec4(0.0); // what will not be drawn goes first, and each kind works out only what it uses
+      if (mode == 1) { ${alphaBars} alpha = alphaBar; if (alpha < 0.04) discard; }
+      else if (mode == 7) { l = texture(uLeaves, vUv); alpha = clamp((l.a - 0.4) / max(fwidth(l.a), 1e-3) + 0.5, 0.0, 1.0); if (alpha < 0.04) discard; }
+      vec3 a = vec3(0.4), r = vec3(0.0, 0.0, 1.0); float q = 0.5, stain = 0.0, worn = 0.0; bool pane = mode == 6 || mode == 9 || mode == 8;
+      if (mode == 0 || mode == 2 || mode == 4 || mode == 15 || pane) {
+        photo(vLayer, vUv, a, r, q); s.albedo = (vLayer == ${LAYER.rust} ? a * 1.4 : a * 2.5) * vColor; s.rough = clamp(q, 0.3, 1.0); s.normal = normalize(frame(face, vPos, vUv) * r);
+      }
+      if (mode < 3 || mode == 14 || pane) { stain = noise(vec2(vUv.x * 3.0 + vPick * 40.0, vUv.y * 0.7 + vPos.y * 0.5)) * noise(vPos.xz * 1.3 + vPos.y * 0.4); worn = smoothstep(0.08, 0.5, stain); }
+      const vec3 dirt = vec3(0.30, 0.27, 0.22), rust = vec3(0.30, 0.15, 0.07);
+      if (mode == 0) s.albedo *= 1.0 - 0.35 * noise(vPos.xz * 2.1 + vPos.y * 1.7);
       if (mode == 0) s.albedo = mix(s.albedo, s.albedo * dirt, worn * 0.85);
-      else if (mode == 1) { ${alphaBars} alpha = alphaBar; s.albedo = mix(vColor, rust, smoothstep(0.2, 0.45, stain)) * 0.75; s.rough = 0.6; s.normal = face; }
+      else if (mode == 1) { s.albedo = mix(vColor, rust, smoothstep(0.2, 0.45, stain)) * 0.75; s.rough = 0.6; s.normal = face; }
       else if (mode == 2) { float l = fract(vUv.y / 0.035), far = clamp(fwidth(vUv.y) / 0.035 - 0.3, 0.0, 1.0); bool fan = length(vUv - vec2(0.24, 0.22)) < 0.17; s.albedo = vColor * mix(fan ? 0.18 + 0.5 * step(0.6, l) : 0.5 + 0.5 * step(0.35, l), 0.55, far); s.albedo = mix(s.albedo, rust, smoothstep(0.25, 0.5, stain)); }
       else if (mode == 3) { s.albedo = vColor * (0.85 + 0.15 * sin(vUv.x * 45.0)); s.thin = 0.8; s.rough = 1.0; s.normal = normalize(face + 0.35 * sin(vUv.x * 22.0 + vPos.y * 3.0) * vec3(face.z, 0.0, -face.x)); }
       else if (mode == 4) { s.albedo = vec3(0.0); s.glow = vColor * mix(0.9, 0.16, uNight); }
@@ -238,7 +165,7 @@ function createMaterial(signs, leaves, quality) {
         vec2 at = id < 31.5 ? vec2(mod(id, 8.0) + t.x, 0.0) / 8.0 : vec2(mod(id - 32.0, 4.0) + t.x, 0.0) / 4.0;
         at.y = 1.0 - (id < 31.5 ? (floor(id / 8.0) + 1.0 - t.y) * 512.0 : 2048.0 + (floor((id - 32.0) / 4.0) + 1.0 - t.y) * 128.0) / 2816.0;
         vec3 c = texture(uSigns, at).rgb; s.albedo = c * 0.85; s.rough = 0.5; s.normal = face;
-        float on = step(0.2, fract(id * 0.618 + vPick * 7.0)); s.glow = c * on * uNight * 0.05;
+        float on = step(0.2, fract(id * 0.618 + vPick * 7.0)); s.glow = c * on * uNight * 0.08;
       }
       else if (mode == 6 || mode == 9 || mode == 8) {
         float y = vUv.y + (mode == 6 ? 0.92 : 0.0), px = max(fwidth(vUv.x), fwidth(vUv.y)) + 1e-4; vec2 g = vec2(vUv.x / 0.5, (y - 0.92) / 0.41), e = (0.5 - abs(fract(g) - 0.5)) * vec2(0.5, 0.41);
@@ -253,9 +180,9 @@ function createMaterial(signs, leaves, quality) {
           float rail = abs(fract(y / 0.43 - 0.14) - 0.5) * 0.43, r1 = clamp((0.2 - rail + 0.0) / -px + 0.5, 0.0, 1.0), post = clamp((0.022 - e.x) / px + 0.5, 0.0, 1.0);
           s.albedo = mix(behind, mix(vColor, rust, smoothstep(0.3, 0.6, stain) * 0.5), max(0.24, max(r1, post) * min(1.0, 0.05 / px))); s.rough = 0.9; s.normal = face; s.sun = mix(0.12, 1.0, max(r1, post) * min(1.0, 0.05 / px) * 0.8 + 0.2 * smoothstep(1.4, 0.0, y)); s.ao = 0.75; } // it is shady in there
         else { float sash = hash(floor(g / 2.0) + floor(id * 91.0) + 0.5); bool film = sash < 0.07 || h < 0.02; s.albedo = mix(film ? vec3(0.17, 0.175, 0.155) * (0.4 + h) : vec3(0.02), vColor * 0.8, f); s.rough = mix(film ? 0.6 : 0.1, 0.6, f); s.normal = normalize(face + (vec3(hash(floor(g) + 3.0), hash(floor(g) + 5.0), h) - 0.5) * 0.04);
-          if (room < mix(0.1, 0.4, uNight)) s.glow = (1.0 - f) * mix(vec3(0.8, 1.0, 0.9), vec3(1.0, 0.7, 0.4), step(0.6, fract(room * 37.0))) * 0.010 * (0.6 + 0.6 * h); }
+          if (room < mix(0.1, 0.46, uNight)) s.glow = (1.0 - f) * mix(vec3(0.82, 0.97, 1.0), vec3(1.0, 0.7, 0.4), step(mix(0.6, 0.8, uNight), fract(room * 37.0))) * mix(0.010, 0.026, uNight) * (0.6 + 0.6 * h); }
       }
-      else if (mode == 7) { vec4 l = texture(uLeaves, vUv); alpha = clamp((l.a - 0.4) / max(fwidth(l.a), 1e-3) + 0.5, 0.0, 1.0); s.albedo = l.rgb * 0.9; s.thin = 0.7; s.rough = 0.55; }
+      else if (mode == 7) { s.albedo = l.rgb * 0.9; s.thin = 0.7; s.rough = 0.55; }
       else if (mode == 10) { s.albedo = vColor * (0.82 + 0.18 * noise(vPos.xz * 3.0)); s.rough = 0.22 + 0.25 * noise(vPos.xz * 2.0 + vPos.y); s.normal = face; s.albedo = mix(s.albedo, vec3(0.16, 0.14, 0.11), 0.45 * smoothstep(0.95, 0.35, vUv.y)); }
       else if (mode == 11) { s.albedo = vec3(0.012); s.rough = 0.06; s.normal = face; }
       else if (mode == 12) { s.albedo = vec3(0.6); s.rough = 0.15; s.normal = face; s.glow = vec3(1.0, 0.86, 0.6) * uNight * 0.35; }
@@ -266,8 +193,7 @@ function createMaterial(signs, leaves, quality) {
         vec2 g = vec2(x * 0.105, fract(y * 13.0) / 13.0 - 0.038); float hole = y > 0.80 && y < 0.95 ? 1.0 - smoothstep(0.018, 0.024, length(g)) : 0.0; s.albedo *= 1.0 - 0.85 * mix(hole, 0.2 * step(0.8, y) * step(y, 0.95), far);
         s.albedo = mix(s.albedo, rust, smoothstep(0.22, 0.5, stain) * 0.8); s.albedo *= 1.0 - 0.5 * smoothstep(0.2, 0.0, y); s.rough = 0.5; s.normal = normalize(face + vec3(face.z, 0.0, -face.x) * x * 0.9 * (1.0 - far)); }
       else if (mode == 15) { s.albedo = vec3(0.3); s.rough = 0.3; s.glow = vColor * uNight * 0.12; }
-      if (mode != 1 && mode != 7) alpha = 1.0;
-      if (alpha < 0.04) discard;`,
+`,
     depthSurface: `if (vMode > 0.5 && vMode < 1.5) { if (abs(fract(vUv.x / 0.21) - 0.5) < 0.32) discard; }`,
   }, quality);
 }
@@ -279,30 +205,31 @@ export class Scatter extends THREE.Group {
     const material = createMaterial(textures.signs, textures.ficus, quality), shapes = parts(), o = new THREE.Object3D();
     this.sets = []; this.cells = new Map(); this.reach = quality.reach;
     for (const [name, list] of Object.entries(items)) {
-      const cellOf = (t) => Math.floor(t.x / 12) * 1000 + Math.floor(t.z / 12), sorted = list.map((t) => [cellOf(t), t]).sort((a, b) => a[0] - b[0]);
-      const matrix = new Float32Array(list.length * 16), color = new Float32Array(list.length * 3), blocks = new Map(), n = list.length;
+      const cellOf = (t) => ((Math.floor(t.x / 12) + 500) * 1000 + Math.floor(t.z / 12) + 500) * 100 + Math.floor(t.y / 14) + 10, sorted = list.map((t) => [cellOf(t), t]).sort((a, b) => a[0] - b[0]);
+      const geometries = shapes[name].map((part) => part.geometry()), extent = geometries.reduce((b, g) => { g.computeBoundingBox(); return b.union(g.boundingBox); }, new THREE.Box3()), box = new THREE.Box3(), matrix = new Float32Array(list.length * 16), color = new Float32Array(list.length * 3), blocks = new Map(), n = list.length;
       sorted.forEach(([cell, t], i) => {
         o.position.set(t.x, t.y, t.z); o.rotation.set(0, t.rot ?? 0, t.lean ?? 0, 'YXZ'); o.scale.set(t.sx ?? 1, t.sy ?? 1, t.sz ?? 1);
         if (name === 'sign') o.scale.set(1, t.sy, t.sx); if (name === 'plant') o.scale.setScalar(t.sx);
         o.updateMatrix(); o.matrix.toArray(matrix, i * 16); color.set(t.tile !== undefined ? [(t.tile) / 64, 0, 0] : t.color ?? [1, 1, 1], i * 3);
-        const b = blocks.get(cell) ?? blocks.set(cell, { from: i, to: i, lo: 1e9, hi: -1e9 }).get(cell); b.to = i + 1; b.lo = Math.min(b.lo, t.y); b.hi = Math.max(b.hi, t.y + (t.sy ?? 1));
-        const c = this.cells.get(cell) ?? this.cells.set(cell, { x: (Math.floor(t.x / 12) + .5) * 12, z: (Math.floor(t.z / 12) + .5) * 12, lo: 1e9, hi: -1e9 }).get(cell); c.lo = Math.min(c.lo, t.y - 1); c.hi = Math.max(c.hi, t.y + 3);
+        (blocks.get(cell) ?? blocks.set(cell, { from: i, to: i }).get(cell)).to = i + 1;
+        const c = this.cells.get(cell) ?? this.cells.set(cell, { x: (Math.floor(t.x / 12) + .5) * 12, z: (Math.floor(t.z / 12) + .5) * 12, lo: 1e9, hi: -1e9, box: new THREE.Box3() }).get(cell); c.lo = Math.min(c.lo, t.y - 1); c.hi = Math.max(c.hi, t.y + 3); c.box.union(box.copy(extent).applyMatrix4(o.matrix));
       });
-      const meshes = shapes[name].map((part) => {
-        const mesh = new THREE.InstancedMesh(part.geometry(), material, n);
+      const meshes = geometries.map((geometry) => {
+        const mesh = new THREE.InstancedMesh(geometry, material, n);
         mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
         mesh.frustumCulled = false; this.add(mesh); return mesh;
       });
-      this.sets.push({ name, matrix, color, blocks, meshes, near: (REACH[name] ?? 40) * quality.reach, hide: (HIDE[name] ?? 1e9) * quality.reach });
+      this.sets.push({ name, matrix, color, blocks: [...blocks].map(([cell, b]) => ({ ...b, cell: this.cells.get(cell) })), last: '', meshes, near: (REACH[name] ?? 40) * quality.reach, hide: (HIDE[name] ?? 1e9) * quality.reach });
     }
   }
   fill(choose) { // choose(cell, set) -> 0 near, 1 far, -1 not at all
     for (const s of this.sets) {
+      let now = ''; for (const b of s.blocks) { b.k = choose(b.cell, s); now += b.k + 1; }
+      if (now === s.last) continue; s.last = now; // the same things as before: they are on the graphics card already
       const count = [0, 0];
-      for (const [cell, b] of s.blocks) {
-        const k = choose(this.cells.get(cell), s); if (k < 0) continue;
-        const m = s.meshes[k], at = count[k];
+      for (const b of s.blocks.filter((b) => b.k >= 0).sort((a, b) => a.cell.d - b.cell.d)) { // the nearest first, so that they hide the others
+        const { k } = b, m = s.meshes[k], at = count[k];
         m.instanceMatrix.array.set(s.matrix.subarray(b.from * 16, b.to * 16), at * 16); m.instanceColor.array.set(s.color.subarray(b.from * 3, b.to * 3), at * 3);
         count[k] += b.to - b.from;
       }
@@ -312,12 +239,12 @@ export class Scatter extends THREE.Group {
       });
     }
   }
-  all() { this.fill((c, s) => (['run', 'cable', 'tangle', 'basket', 'litter', 'tube', 'plant', 'meter', 'gate', 'lantern', 'rack'].includes(s.name) ? -1 : 1)); } // for the shadow map
-  update(camera, frustum) {
-    const p = camera.position, sphere = new THREE.Sphere();
+  behind(veil) { for (const c of this.cells.values()) c.veil = veil.watch(c.box); }
+  all() { this.fill((c, s) => (['run', 'cable', 'tangle', 'coil', 'basket', 'heap', 'barrel', 'litter', 'tube', 'plant', 'meter', 'gate', 'lantern', 'rack'].includes(s.name) ? -1 : 1)); } // for the shadow map
+  update(camera) {
+    const p = camera.position;
     for (const c of this.cells.values()) {
-      sphere.center.set(c.x, (c.lo + c.hi) / 2, c.z); sphere.radius = Math.hypot(8.5, (c.hi - c.lo) / 2);
-      c.seen = frustum.intersectsSphere(sphere); c.d = Math.hypot(Math.max(0, Math.abs(p.x - c.x) - 6), Math.max(0, c.lo - p.y, p.y - c.hi), Math.max(0, Math.abs(p.z - c.z) - 6));
+      c.seen = c.veil.seen && !c.veil.hidden; c.d = Math.hypot(Math.max(0, Math.abs(p.x - c.x) - 6), Math.max(0, c.lo - p.y, p.y - c.hi), Math.max(0, Math.abs(p.z - c.z) - 6));
     }
     this.fill((c, s) => (!c.seen || c.d > s.hide ? -1 : c.d < s.near ? 0 : 1));
   }

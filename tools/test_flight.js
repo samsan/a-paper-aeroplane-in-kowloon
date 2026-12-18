@@ -1,5 +1,5 @@
 // deno run --allow-read tools/test_flight.js
-import { Solids, groundY, setTerrain } from '../src/collision.js';
+import { Solids, groundY, inside as inside2d, setTerrain } from '../src/collision.js';
 import { createLayout } from '../src/layout.js';
 import { dress } from '../src/dress.js';
 import { Chase, DISTANCE, Flight, VIEWS } from '../src/plane.js';
@@ -70,6 +70,19 @@ for (const name of Object.keys(plan.streets)) {
     check(`${name}, ${label}`, r.inside === 0 && r.reached === r.of, JSON.stringify(r));
   }
 }
+
+// Where the upper storeys overhang an alley, nothing but the low sheets of iron may be in the way at 2 m.
+let under = 0, shut = 0;
+const boxes = plan.lots.map(({ ground, upper }) => ({ ground, upper, x0: Math.min(...ground.map((p) => p[0])) - 0.3, x1: Math.max(...ground.map((p) => p[0])) + 0.3, z0: Math.min(...ground.map((p) => p[1])) - 0.3, z1: Math.max(...ground.map((p) => p[1])) + 0.3 }));
+for (const { upper } of boxes) {
+  const xs = upper.map((p) => p[0]), zs = upper.map((p) => p[1]);
+  for (let x = Math.min(...xs); x < Math.max(...xs); x += 0.5) for (let z = Math.min(...zs); z < Math.max(...zs); z += 0.5) {
+    if (!inside2d(upper, x, z) || !inside2d(plan.envelope, x, z)) continue;
+    if (boxes.some((l) => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1 && [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([a, b]) => inside2d(l.ground, x + a, z + b)))) continue;
+    under++; if (solids.at(x, groundY(x, z) + 2, z)) { shut++; if (globalThis.WHERE) console.log('chiuso', x.toFixed(1), z.toFixed(1), solids.column(x, z), groundY(x, z).toFixed(1)); }
+  }
+}
+check('no invisible walls in the alleys', shut / under < 0.01, `${shut} of ${under} points`);
 
 for (const [name, v] of Object.entries(VIEWS)) check(`viewpoint ${name} is in the open`, flight.free(v.x, v.y, v.z));
 

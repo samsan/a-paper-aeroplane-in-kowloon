@@ -54,7 +54,8 @@ const SWAY = 'float bend = pos.y * pos.y * 0.0006; pos.x += bend * sin(uTime * 1
 export class Trees extends THREE.Group {
   constructor(list, textures, quality) {
     super();
-    this.sets = [];
+    this.sets = []; this.cells = new Map();
+    const cellOf = (t) => { const key = Math.floor(t.x / 20) + ' ' + Math.floor(t.z / 20), c = this.cells.get(key) ?? this.cells.set(key, { box: new THREE.Box3() }).get(key), r = 6.5 * t.s; c.box.union(new THREE.Box3(new THREE.Vector3(t.x - r, t.y - .5, t.z - r), new THREE.Vector3(t.x + r, t.y + 11 * t.s, t.z + r))); return c; };
     const bark = lit({ varyings: 'vary vec2 vUv;', vertex: `${SWAY} vUv = uv;`, surface: `vec3 a, r; float q; photo(${LAYER.bark}, vUv, a, r, q); s.albedo = mix(a, vec3(dot(a, vec3(0.333))), 0.6) * 2.5 * vec3(0.17, 0.155, 0.135); s.normal = normalize(frame(face, vPos, vUv) * r); s.rough = q;` }, quality);
     const leaf = (kind) => lit({
       side: THREE.DoubleSide, coverage: true, uniforms: { uLeaves: { value: textures[KINDS[kind].leaf] } }, functions: 'uniform sampler2D uLeaves;', varyings: 'vary vec2 vUv; vary float vShade; vary vec3 vTint;',
@@ -68,23 +69,26 @@ export class Trees extends THREE.Group {
       const mine = list.filter((t) => t.kind === kind), o = new THREE.Object3D(), leaves = leaf(kind), variants = kind === 'shrub' ? 2 : 3;
       leaves.userData.depth.fragmentShader = leaves.userData.depth.fragmentShader.replace('void main()', 'uniform sampler2D uLeaves; void main()');
       for (let v = 0; v < variants; v++) {
-        const trees = mine.filter((_, i) => i % variants === v).map((t) => { o.position.set(t.x, t.y, t.z); o.rotation.set(0, t.rot, 0); o.scale.setScalar(t.s); o.updateMatrix(); return { x: t.x, y: t.y + 4 * t.s, z: t.z, r: 6 * t.s, m: o.matrix.toArray() }; });
+        const trees = mine.filter((_, i) => i % variants === v).map((t) => { o.position.set(t.x, t.y, t.z); o.rotation.set(0, t.rot, 0); o.scale.setScalar(t.s); o.updateMatrix(); return { x: t.x, y: t.y + 4 * t.s, z: t.z, r: 6 * t.s, m: o.matrix.toArray(), cell: cellOf(t) }; });
         const lods = (kind === 'shrub' ? [1, .6, .35] : [1, .42, .16]).map((share) => { const g = grow(kind, 100 + v * 7, share); return [new THREE.InstancedMesh(g.wood, bark, trees.length), new THREE.InstancedMesh(g.leaves, leaves, trees.length)]; });
         for (const m of lods.flat()) { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.add(m); }
-        this.sets.push({ trees, lods, near: [26 * quality.reach, 80 * quality.reach] });
+        this.sets.push({ trees, lods, last: '', near: [26 * quality.reach, 80 * quality.reach] });
       }
     }
   }
   fill(choose) {
     for (const s of this.sets) {
+      let now = ''; for (const t of s.trees) { t.k = choose(t, s); now += t.k + 1; }
+      if (now === s.last) continue; s.last = now;
       const count = [0, 0, 0];
-      for (const t of s.trees) { const k = choose(t, s); if (k < 0) continue; for (const m of s.lods[k]) m.instanceMatrix.array.set(t.m, count[k] * 16); count[k]++; }
+      for (const t of s.trees.filter((t) => t.k >= 0).sort((a, b) => a.d - b.d)) { const { k } = t; for (const m of s.lods[k]) m.instanceMatrix.array.set(t.m, count[k] * 16); count[k]++; }
       s.lods.forEach((pair, k) => pair.forEach((m) => { m.count = count[k]; m.visible = count[k] > 0; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, count[k] * 16); m.instanceMatrix.needsUpdate = true; }));
     }
   }
+  behind(veil) { for (const c of this.cells.values()) c.veil = veil.watch(c.box); }
   all() { this.fill(() => 1); }
   update(camera, frustum) {
     const p = camera.position, sphere = new THREE.Sphere();
-    this.fill((t, s) => { sphere.center.set(t.x, t.y, t.z); sphere.radius = t.r; if (!frustum.intersectsSphere(sphere)) return -1; const d = Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z); return d < s.near[0] ? 0 : d < s.near[1] ? 1 : 2; });
+    this.fill((t, s) => { sphere.center.set(t.x, t.y, t.z); sphere.radius = t.r; const d = t.d = Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z); if (t.cell.veil.hidden || !frustum.intersectsSphere(sphere)) return -1; return d < s.near[0] ? 0 : d < s.near[1] ? 1 : 2; });
   }
 }

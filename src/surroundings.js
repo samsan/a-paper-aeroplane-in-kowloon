@@ -69,10 +69,33 @@ const GROUND = `
     if (paved && !road) { float kerb = smoothstep(0.55, 0.75, mixed); c1 = mix(c1, vec3(0.36, 0.345, 0.30) * (0.7 + 0.5 * noise(at * 4.0)), kerb * 0.85); } }  // kerbstones along the paths
   float broad = noise(at * 0.07) * 0.6 + noise(at * 0.31) * 0.4; c1 *= 0.72 + 0.5 * broad;
   mat3 F = mat3(vec3(1, 0, 0), vec3(0, 0, -1), vec3(0, 1, 0)); vec3 micro = F * vec3(n1.xy, n1.z);
+  float lane = clamp((w[4] - 0.35) * 3.0, 0.0, 1.0), px = fwidth(at.x) + fwidth(at.y);
+  if (lane < 1.0) {
   float pool = wet1 * smoothstep(0.4, 0.56, noise(at * 0.55 + 3.0) * 0.55 + noise(at * 1.9) * 0.3 + noise(at * 7.0) * 0.15);    // water in the hollows
   s.albedo = c1 * mix(1.0, 0.45, max(pool, wet1 * 0.5)); s.rough = mix(clamp(q1, 0.3, 1.0), 0.06, pool); float film = wet1 * smoothstep(0.35, 0.6, noise(at * 1.3 + 8.0) * 0.6 + noise(at * 5.0) * 0.4); s.rough = mix(s.rough, 0.26, film * 0.9); // a film of water over rough cement glitters
-  s.normal = normalize(face + vec3(micro.x, 0.0, micro.z) * (1.0 - pool * 0.9) * (1.0 + film * 1.2));`;
+  s.normal = normalize(face + vec3(micro.x, 0.0, micro.z) * (1.0 - pool * 0.9) * (1.0 + film * 1.2));
+  }
+  if (lane > 0.0) { // the floor of the alleys: worn cement in slabs and lumps, running with water that catches every lamp
+    vec2 p = at + wob * 0.15; vec3 u = uneven(p, px); float h0 = u.x; vec2 g = u.yz;
+    float water = smoothstep(0.49, 0.44, h0), damp = smoothstep(0.80, 0.50, h0 + 0.10 * noise(p * 0.7 + 20.0));
+    s.albedo = mix(s.albedo, c1 * mix(0.62, 0.30, max(water, damp * 0.8)) * (0.75 + 0.5 * h0), lane);
+    vec3 bent = normalize(face + vec3(-g.x, 0.0, -g.y) * 0.28 * (1.0 - water) + vec3(micro.x, 0.0, micro.z) * 0.45 * (1.0 - water) + (water > 0.0 ? vec3(noise(p * 5.0 + uTime * 0.5) - 0.5, 0.0, noise(p * 5.0 - uTime * 0.4 + 7.0) - 0.5) * 0.03 * water : vec3(0.0)));
+    s.normal = normalize(mix(s.normal, bent, lane)); s.rough = mix(s.rough, mix(mix(0.55, 0.2, damp), 0.07, water), lane); s.ao *= mix(1.0, 0.7 + 0.5 * h0, lane);
+  }`;
 const LOOK = `uniform sampler2D uPlan;
+  vec3 noised(vec2 p) { // noise() and its slope
+    vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), d = 6.0 * f * (1.0 - f); float a = hash(i), b = hash(i + vec2(1, 0)) - a, c = hash(i + vec2(0, 1)) - a, e = hash(i + vec2(1, 1)) - a - b - c;
+    return vec3(a + b * u.x + c * u.y + e * u.x * u.y, d * vec2(b + e * u.y, c + e * u.x));
+  }
+  vec3 uneven(vec2 p, float px) { // height of the alley floor and its slope: slabs a little out of level, broken joints, lumps; the small ones fade with distance
+    const vec2 SLAB = vec2(1.3, 0.9); vec2 q = p / SLAB, i = floor(q), f = fract(q) - 0.5, lean = (vec2(hash(i), hash(i + 9.0)) - 0.5) * 0.5;
+    float broken = smoothstep(0.35, 0.6, noise(p * 0.8 + 11.0)), k; vec3 h = vec3(0.08 + dot(f, lean) * (1.0 - broken), lean / SLAB * (1.0 - broken)), n;
+    n = noised(p * 0.9) * 0.45; h += vec3(n.x, n.yz * 0.9); n = noised(p * 3.3 + 4.0) * 0.28; h += vec3(n.x, n.yz * 3.3 * smoothstep(0.5, 0.15, px));
+    k = 0.17 * (0.4 + broken) * smoothstep(0.2, 0.05, px); if (k > 0.0) { n = noised(p * 8.0) * k; h += vec3(n.x, n.yz * 8.0); }
+    k = 0.07 * (0.3 + broken) * smoothstep(0.08, 0.02, px); if (k > 0.0) { n = noised(p * 21.0) * k; h += vec3(n.x, n.yz * 21.0); }
+    k = 0.06 * (1.0 - broken * 0.7) * smoothstep(0.1, 0.03, px); if (k > 0.0) { vec2 t = clamp((abs(f) * SLAB - vec2(0.60, 0.40)) / 0.045, 0.0, 1.0), s = t * t * (3.0 - 2.0 * t); h -= vec3(s.x + s.y, 6.0 * t * (1.0 - t) / 0.045 * sign(f)) * k; }
+    return h;
+  }
   void twice(int layer, vec2 p, out vec3 c, out vec3 n, out float q) { // the same picture at two angles and scales, so that the tiles do not show
     vec3 d, e; float f, t = smoothstep(0.35, 0.65, noise(p * 0.4) * 0.6 + noise(p * 1.7) * 0.4); photo(layer, p, c, n, q); photo(layer, mat2(0.79, 0.61, -0.61, 0.79) * p * 0.63 + 5.0, d, e, f); c = mix(c, d, t); n = normalize(mix(n, e, t)); q = mix(q, f, t);
   }

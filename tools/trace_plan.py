@@ -218,20 +218,22 @@ def polygon(m, street=None):
         if len(neat) >= 4 and .88 < c.sum()/m.sum() < 1.14 and (street is None or (c & ~m & street).sum() <= 2): squared[0] += 1; rough = neat
     return [world(x*HALF, y*HALF) for x, y in rough]
 
-# Storeys counted on the 1989 aerial photograph, for the lots whose front is visible: x, z, storeys.
-MEASURED = [(-101.7, -58.2, 7), (-104.3, -48.7, 8), (-108.5, -31.7, 9), (-106.0, -23.3, 6), (-104.4, -3.1, 7), (-104.4, 19.1, 9), (-101.4, 28.5, 10), (-100.7, 35.9, 6), (-99.9, 40.6, 10), (-96.3, 46.2, 10), (81.0, 61.7, 12), (47.8, 61.1, 14), (86.4, 65.3, 12), (-14.1, 61.3, 13), (91.6, 64.9, 12), (22.6, 61.5, 12), (26.0, 62.5, 12), (11.2, 63.5, 11), (14.4, 65.2, 11), (-90.9, 62.8, 10), (-6.1, 63.1, 10), (-11.8, 66.7, 11), (-96.0, 62.4, 7), (62.8, 65.6, 14), (66.1, 65.9, 14), (-68.2, 65.3, 11), (-83.5, 65.0, 10), (-29.2, 69.3, 13), (89.5, 66.9, 12), (-63.8, 66.2, 12), (-22.2, 67.7, 13), (-46.5, 65.4, 11), (-32.0, 68.9, 13), (3.2, 65.6, 12), (37.5, 65.1, 14), (104.7, 66.2, 11), (32.7, 61.8, 13), (59.0, 63.5, 14), (72.5, 67.5, 13), (-94.8, 55.6, 7), (-105.8, -11.8, 8)]
+# Storeys counted on the 1989 aerial photograph, from the street to the roof, for the lots on the outer fronts: x, z, storeys.
+COUNTED = [(-103.3, -58.4, 6), (-106.5, -46.0, 8), (-108.8, -35.6, 8), (-105.8, -21.4, 6), (-105.8, -13.6, 8), (-104.4, -5.2, 7), (-104.4, 3.8, 7), (-104.6, 17.3, 10), (-97.9, 17.6, 10), (-101.3, 29.1, 10), (-100.1, 35.4, 6), (-99.3, 40.1, 10), (-96.0, 46.9, 10), (-14.3, 62.2, 13), (48.2, 62.2, 11), (30.8, 62.3, 8), (80.6, 62.5, 12), (25.7, 62.7, 9), (10.7, 62.8, 10), (21.9, 62.9, 9), (-96.2, 63.0, 7), (-90.6, 63.5, 10), (85.0, 63.6, 12), (58.7, 63.9, 11), (15.8, 63.9, 10), (91.7, 64.0, 12), (-4.8, 64.4, 10), (39.8, 65.0, 10), (-82.5, 65.1, 11), (-70.3, 65.2, 12), (63.0, 65.5, 13), (-11.2, 65.9, 11), (66.7, 65.9, 13), (4.5, 65.9, 11), (-61.3, 66.1, 12), (105.0, 66.6, 11), (-46.5, 66.8, 12), (-22.3, 67.0, 13), (-28.1, 67.2, 13), (89.2, 67.3, 12), (73.0, 67.4, 13), (-32.6, 69.3, 9)]
 
-# Everywhere else: in the photograph the roofs sit at nearly the same absolute level, whatever the ground does.
+# Roofs read on the same photograph: the corners of the roof, projected through the known camera, fit this lot at this height.
+ROOFS = [(37.4, -55.1, 7), (-27.4, -38.4, 9), (26.9, -25.2, 12), (-45.6, -15.4, 10), (37.3, -2.6, 9), (43.2, 8.9, 9), (-67.3, 13.2, 9), (-92.7, 18.5, 11), (-69.4, 32.4, 7), (-27.6, 40.4, 11), (-48.2, 41.6, 8), (30.5, 48.2, 9), (-40.7, 50.2, 11), (-93.9, 54.8, 10)]
+
+# Everywhere else: the level of the roofs does not follow the ground. The measured inner roofs are 41 m above the datum on
+# average, with a standard deviation of 4.5 m.
 terrain = json.load(open(out.rsplit('/', 1)[0]+'/terrain.json'))['near']
 heights = np.fromfile(out.rsplit('/', 1)[0]+'/terrain.bin', '<i2', terrain['nx']*terrain['nz']).reshape(terrain['nz'], terrain['nx'])/10
 def ground(x, z): return heights[round((z-terrain['z'])/terrain['step']), round((x-terrain['x'])/terrain['step'])]
 
 def storeys(x, z):
-    for mx, mz, f in MEASURED:
-        if np.hypot(mx-x, mz-z) < 2.5: return f
     if x > 63 and z < -41: return rng.randint(3, 5)     # low north-east corner
     if x > 86 and z < 25:  return rng.randint(3, 6)     # small shops on Tung Tsing Road
-    roof = 44 + rng.choice((-6, -3.5, -2, 0, 0, 1.5, 3, 5))
+    roof = 41 + rng.choice((-7, -4.5, -2.5, -.5, .5, 2.5, 4.5, 7))
     return min(14, max(5, round((roof-ground(x, z))/2.8)))
 
 # Snap the hand-drawn street lines to the middle of the alley.
@@ -259,6 +261,7 @@ for i in np.unique(lab)[1:]:
     area = len(ys)*M*M
     f, kind = storeys(cx, cz), 'block'
     if area < 22: f = max(3, f-3)
+    f = next((n for mx, mz, n in COUNTED+ROOFS if np.hypot(mx-cx, mz-cz) < 1.5), f)
     if i == SCHOOL_ID: f, kind = 9, 'school'
     if i == TEMPLE_ID: f, kind, u = 1, 'temple', g
     lots.append({'kind': kind, 'floors': f, 'ground': g, 'upper': u})

@@ -111,9 +111,21 @@ export class Flight {
       const ax = n[2] / flat, az = -n[0] / flat, right = [ax * 0.98 + n[0] / flat * 0.2, az * 0.98 + n[2] / flat * 0.2], left = [-ax * 0.98 + n[0] / flat * 0.2, -az * 0.98 + n[2] / flat * 0.2];
       const now = this.guide > 0 ? this.way : this.yaw, along = Math.sin(now) * ax - Math.cos(now) * az; // a: to the right for somebody facing the wall
       const [x, z] = (Math.abs(along) > 0.25 ? along > 0 : Math.abs(hand) > 0.3 ? hand > 0 : toRight >= toLeft) ? right : left;
-      this.way = Math.atan2(x, -z);
+      this.way = this.#gap(hand) ?? Math.atan2(x, -z);
     } else this.way = this.yaw;
     this.grip = Math.max(this.grip, grip); this.guide = 0.45;
+  }
+
+  // Direction to an opening ahead that the plane has only just missed, as at the narrow corners of the alleys: it
+  // lines up with it instead of turning back. Undefined when there is none.
+  #gap(hand) {
+    const { solids, x, y, z } = this;
+    for (const o of [0, 0.12, -0.12, 0.25, -0.25, 0.4, -0.4, 0.6, -0.6]) for (const a of [0, 0.2, -0.2, 0.45, -0.45]) {
+      if (hand * (o + a) < -0.3) continue; // the player is steering the other way
+      const s = Math.sin(this.yaw + a), c = -Math.cos(this.yaw + a), at = (w) => [x - c * w, y, z + s * w];
+      if (solids.at(...at(o))) continue;
+      if ([-RADIUS, 0, RADIUS].every((w) => solids.ray(...at(o + w), s, 0, c, 2.5, 0.12) >= 2.5)) return this.yaw + a + Math.atan2(o, 0.7);
+    }
   }
 
   // One step blocked by something: go on with the part of it that runs along the surface. False when wedged.

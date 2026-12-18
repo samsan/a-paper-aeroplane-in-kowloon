@@ -28,7 +28,7 @@ export function createCamera(renderer, quality) {
         if (uSunColor.x > 0.0) { vec3 s = (uShadowMatrix * vec4(p, 1.0)).xyz; if (s.x > 0.0 && s.y > 0.0 && s.x < 1.0 && s.y < 1.0) c += uSunColor * phase * 0.32 * texture(uShadow, s); }
         sum += c * w;
       }
-      sum *= uNight > 0.5 ? 0.0036 : 0.0007;
+      sum *= uNight > 0.5 ? 0.0018 : 0.0007;
       for (int i = 0; i < uLampCount; i++) { // glow of the near lamps: the integral of 1 / distance^2 along the line of sight
         vec3 l = uLampAt[i].xyz - cameraPosition; float t = dot(l, v); vec3 off = l - v * t, x = uLampAxis[i] - v * dot(uLampAxis[i], v);
         off -= x * clamp(dot(off, x) / max(dot(x, x), 1e-4), -1.0, 1.0); float h1 = sqrt(dot(off, off) + 0.012);
@@ -81,7 +81,7 @@ export function createCamera(renderer, quality) {
       c *= uExposure * (1.0 - 0.75 * r2);
       c = agx(c);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));                                                       // teal shadows, warm lights
-      c *= mix(uNight > 0.5 ? vec3(0.9, 1.02, 1.07) : vec3(0.95, 1.0, 1.04), vec3(1.02, 1.0, 0.965), smoothstep(0.02, 0.5, l));
+      c *= mix(uNight > 0.5 ? vec3(0.95, 0.99, 1.08) : vec3(0.95, 1.0, 1.04), vec3(1.02, 1.0, 0.965), smoothstep(0.02, 0.5, l));
       c = mix(c * 12.92, 1.055 * pow(max(c, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
       float g = fract(sin(dot(floor(vUv * uSize) + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
       outColor = vec4(c + g * 0.028 * (1.0 - 0.6 * l), 1.0);
