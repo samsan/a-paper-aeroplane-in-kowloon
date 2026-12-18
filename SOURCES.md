@@ -26,7 +26,7 @@ Tests: `deno run --allow-read tools/test_flight.js`
 
 | What | Source | Licence |
 |---|---|---|
-| Streets and building lots (`data/plan.json`) | [Streets in Kowloon Walled City](https://commons.wikimedia.org/wiki/File:Streets_in_Kowloon_Walled_City.jpg), Wikimedia Commons | CC BY-SA 4.0, which also applies to `data/plan.json` |
+| Streets and building lots (`data/plan.json`) | [Streets in Kowloon Walled City](https://commons.wikimedia.org/wiki/File:Streets_in_Kowloon_Walled_City.jpg) by Lord Jaraxxus, Wikimedia Commons; traced, walls straightened, heights added | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), which also applies to `data/plan.json` |
 | Terrain (`data/terrain.*`) | [Digital Terrain Model, 5 m grid](https://data.gov.hk/en-data/dataset/hk-landsd-openmap-5m-grid-dtm), Lands Department, Hong Kong | terms of DATA.GOV.HK |
 | Carpenter Road, Tung Tau Estate towers (`data/osm.json`) | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL |
 | Surfaces, leaves, sky (`assets/`) | [Poly Haven](https://polyhaven.com) | CC0 |
